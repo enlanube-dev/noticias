@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: opentofu
+    directories:
+      - /infra/bootstrap
+      - /infra/envs/prod
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      opentofu-minor:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-minor:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(ci)"
