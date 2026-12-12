@@ -51,3 +51,15 @@ variable "github_default_branch" {
   type        = string
   default     = "master"
 }
+
+variable "github_owner_id" {
+  description = "ID numérico de la organización en GitHub, parte del claim sub inmutable de OIDC."
+  type        = number
+  default     = 367448141
+}
+
+variable "github_repo_id" {
+  description = "ID numérico del repositorio en GitHub, parte del claim sub inmutable de OIDC."
+  type        = number
+  default     = 1491434222
+}

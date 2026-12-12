@@ -36,8 +36,8 @@ data "aws_iam_policy_document" "trust_plan" {
       test     = "StringEquals"
       variable = local.oidc_sub_key
       values = [
-        "repo:${local.github_repo_full}:pull_request",
-        "repo:${local.github_repo_full}:ref:refs/heads/${var.github_default_branch}",
+        "${local.github_sub}:pull_request",
+        "${local.github_sub}:ref:refs/heads/${var.github_default_branch}",
       ]
     }
   }
@@ -61,7 +61,7 @@ data "aws_iam_policy_document" "trust_deploy" {
     condition {
       test     = "StringEquals"
       variable = local.oidc_sub_key
-      values   = ["repo:${local.github_repo_full}:environment:${var.github_deploy_environment}"]
+      values   = ["${local.github_sub}:environment:${var.github_deploy_environment}"]
     }
   }
 }

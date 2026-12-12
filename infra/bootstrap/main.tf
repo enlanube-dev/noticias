@@ -27,5 +27,5 @@ locals {
 
   state_bucket_name = var.state_bucket_name
 
-  github_repo_full = "${var.github_org}/${var.github_repo}"
+  github_sub = "repo:${var.github_org}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
 }
