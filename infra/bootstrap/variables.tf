@@ -45,3 +45,9 @@ variable "state_bucket_name" {
   type        = string
   default     = "enlanube-noticias-tfstate"
 }
+
+variable "github_default_branch" {
+  description = "Rama por defecto del repositorio; el rol de plan confía en sus pushes."
+  type        = string
+  default     = "master"
+}

@@ -37,7 +37,7 @@ data "aws_iam_policy_document" "trust_plan" {
       variable = local.oidc_sub_key
       values = [
         "repo:${local.github_repo_full}:pull_request",
-        "repo:${local.github_repo_full}:ref:refs/heads/main",
+        "repo:${local.github_repo_full}:ref:refs/heads/${var.github_default_branch}",
       ]
     }
   }
@@ -69,7 +69,7 @@ data "aws_iam_policy_document" "trust_deploy" {
 resource "aws_iam_role" "gh_plan" {
   name                 = "${local.name}-gh-plan"
   path                 = "/bootstrap/"
-  description          = "GitHub Actions: tofu plan del stack prod (PRs y main)."
+  description          = "GitHub Actions: tofu plan del stack prod (PRs y ${var.github_default_branch})."
   assume_role_policy   = data.aws_iam_policy_document.trust_plan.json
   max_session_duration = 3600
 

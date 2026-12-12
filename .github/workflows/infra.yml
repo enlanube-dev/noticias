@@ -7,7 +7,7 @@ on:
       - "infra/modules/**"
       - ".github/workflows/infra.yml"
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - "infra/envs/**"
       - "infra/modules/**"
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: infra-prod-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: infra-prod-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
   cancel-in-progress: false
 
 env:
@@ -64,7 +64,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
           role-session-name: gha-plan-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
@@ -100,7 +100,7 @@ jobs:
             echo "## Plan de OpenTofu: \`${WORKDIR}\`"
             echo
             if [ "${{ steps.plan.outputs.has_changes }}" = "true" ]; then
-              echo "**Hay cambios.** En main, el apply espera aprobación en el environment \`production\`."
+              echo "**Hay cambios.** En master, el apply espera aprobación en el environment \`production\`."
             else
               echo "Sin cambios."
             fi
@@ -128,7 +128,7 @@ jobs:
     needs: plan
     if: >-
       github.event_name != 'pull_request' &&
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/master' &&
       needs.plan.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -152,7 +152,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           role-session-name: gha-apply-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true

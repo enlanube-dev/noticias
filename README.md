@@ -1,5 +1,11 @@
 # noticias · enlanube
 
+[![infra](https://github.com/enlanube-dev/noticias/actions/workflows/infra.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/infra.yml)
+[![OpenTofu](https://img.shields.io/badge/OpenTofu-1.13.11-FFDA18?logo=opentofu&logoColor=black)](https://opentofu.org)
+[![AWS](https://img.shields.io/badge/AWS-serverless-FF9900)](https://aws.amazon.com)
+[![Amazon Bedrock](https://img.shields.io/badge/Amazon%20Bedrock-Claude%20Haiku%205.5-01A88D)](https://aws.amazon.com/bedrock/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Noticias cloud en español: traducciones y resúmenes automáticos de anuncios oficiales, siempre con link a la fuente. 100% serverless.**
 
 🌐 [noticias.enlanube.dev](https://noticias.enlanube.dev) · primer producto de la marca [enlanube](https://enlanube.dev)
@@ -103,7 +109,7 @@ sequenceDiagram
     CF-->>L: HTML con headers de seguridad (CSP, HSTS)
 ```
 
-**Despliegue de infraestructura** (plan, aprobación manual y apply):
+**Despliegue de infraestructura** (todo cambio entra por PR; plan, aprobación manual y apply):
 
 ```mermaid
 sequenceDiagram
@@ -114,7 +120,9 @@ sequenceDiagram
     participant S3 as S3<br/>state de OpenTofu
     participant AWS as Recursos de AWS
 
-    DEV->>GH: push a main con cambios en infra/
+    DEV->>GH: PR con cambios en infra/
+    Note over DEV,GH: en el PR corre el mismo plan, sin apply
+    DEV->>GH: merge del PR a master
     GH->>STS: AssumeRoleWithWebIdentity como gh-plan
     STS-->>GH: credenciales de solo lectura
     GH->>S3: lock y lectura del state
@@ -233,7 +241,7 @@ assets/      imágenes del README (capturas, diagrama exportado)
 
 ## Puesta en marcha
 1. **Cuenta AWS estándar** (no un *project* de la nueva experiencia de AWS) y bootstrap de `infra/bootstrap`, aplicado localmente una sola vez: crea el bucket de state, el proveedor OIDC de GitHub y los roles de CI.
-2. Los cambios en `infra/envs/prod` se despliegan con el workflow `infra`: plan → aprobación manual → apply.
+2. Todo cambio entra por PR a `master`. Los cambios en `infra/envs/prod` se despliegan con el workflow `infra`: plan en el PR, y al hacer merge, plan → aprobación manual → apply.
 3. Las fases siguientes se documentan a medida que se implementan.
 
 **Etiquetas:** todos los recursos de AWS llevan `project`, `brand`, `env`, `stack`, `managed-by`, `repository` e `iac-path`, más `component` y `visibility` según el recurso. Las keys van en minúsculas y con guion medio.

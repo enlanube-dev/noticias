@@ -31,4 +31,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Convención de tags:**
   - las keys van en minúsculas y con guion medio (`project`, `brand`, `env`, `stack`, `managed-by`, `repository`, `iac-path`);
   - cada recurso suma `component` y `visibility`.
+- **`master` es la rama por defecto** y todo cambio entra por PR (ruleset sin push directo). El rol `gh-plan` confía en `master` (variable `github_default_branch`).
+- **Los ARNs de los roles van como secrets**: `AWS_PLAN_ROLE_ARN` en el repo y `AWS_DEPLOY_ROLE_ARN` en el environment `production`.
+- **Shields en el README:** estado del workflow `infra`, OpenTofu, AWS, Bedrock y licencia. Se suman nuevos a medida que se agregan componentes.
 - **El código va sin comentarios.** La documentación vive en `README.md` y `docs/`.
