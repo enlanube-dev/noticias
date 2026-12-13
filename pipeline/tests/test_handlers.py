@@ -243,6 +243,74 @@ def test_sweep_respects_limit(repo: NewsRepository, rds_item: Item) -> None:
     assert [item.url.rsplit("-", 1)[1] for item in summarizer.calls] == ["2/", "1/"]
 
 
+def flag(repo: NewsRepository, item: Item, summary: Summary | None, issues: list[str]) -> None:
+    repo.put_new(item, NOW)
+    repo.save_result(
+        item.id,
+        status=Status.NEEDS_REVIEW,
+        summary=summary,
+        issues=issues,
+        model_id="fake-model",
+        prompt_version="v2",
+        now=NOW,
+    )
+
+
+def test_recheck_publishes_false_positives(repo: NewsRepository, rds_item: Item) -> None:
+    flag(repo, rds_item, GOOD, ["región listada que no está en la fuente: us-east-1"])
+    counts = summarize.recheck(repo, now=lambda: NOW)
+    assert counts == {"needs_review": 1, "published": 1, "unchanged": 0, "skipped": 0}
+    stored = repo.get(rds_item.id)
+    assert stored is not None
+    assert stored["status"] == Status.PUBLISHED.value
+    assert stored["fidelity_issues"] == []
+    assert stored["feed"] == "ALL"
+    assert stored["prompt_version"] == "v2"
+    assert repo.get("META#last_change") is not None
+
+
+def test_recheck_keeps_real_issues_and_skips_missing_summaries(
+    repo: NewsRepository, rds_item: Item
+) -> None:
+    invented = Summary(
+        title_es=GOOD.title_es,
+        summary_es=GOOD.summary_es,
+        key_points=("Disponible en ap-south-2 desde hoy.",),
+        services=(),
+        regions=(),
+    )
+    flag(repo, rds_item, invented, ["antiguo"])
+    refused = Item(
+        provider="aws",
+        source="aws-whats-new",
+        url="https://aws.amazon.com/about-aws/whats-new/2026/12/refused/",
+        published_at=NOW,
+        title_en="Refused",
+        source_text="Refused news.",
+    )
+    flag(repo, refused, None, ["el modelo rechazó la solicitud"])
+    counts = summarize.recheck(repo, now=lambda: NOW)
+    assert counts == {"needs_review": 1, "published": 0, "unchanged": 1, "skipped": 0}
+    stored = repo.get(rds_item.id)
+    assert stored is not None
+    assert stored["status"] == Status.NEEDS_REVIEW.value
+    assert stored["fidelity_issues"] == ["región que no está en la fuente: ap-south-2"]
+    assert "feed" not in stored
+
+
+def test_handler_recheck_does_not_build_summarizer(
+    repo: NewsRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail() -> None:
+        raise AssertionError("no debe leer la key ni crear el cliente")
+
+    monkeypatch.setattr(summarize, "_repo", lambda _: repo)
+    monkeypatch.setattr(summarize, "_summarizer", fail)
+    monkeypatch.setenv("TABLE_NAME", "noticias")
+    result = summarize.handler({"action": "recheck"}, None)
+    assert result == {"needs_review": 0, "published": 0, "unchanged": 0, "skipped": 0}
+
+
 def test_summarizer_from_env_reads_key_from_ssm(aws_env: None) -> None:
     with mock_aws():
         ssm = boto3.client("ssm", region_name="us-east-1")

@@ -33,7 +33,7 @@ def test_request_shape(rds_item: Item) -> None:
     summary = summarizer.summarize(rds_item)
     call = client.messages.calls[0]
     assert call["model"] == "anthropic.claude-haiku-5-5"
-    assert call["system"] == load_prompt("v2")
+    assert call["system"] == load_prompt("v3")
     assert call["output_config"] == {
         "effort": "low",
         "format": {"type": "json_schema", "schema": SUMMARY_SCHEMA},
@@ -44,7 +44,7 @@ def test_request_shape(rds_item: Item) -> None:
     assert rds_item.title_en in call["messages"][0]["content"]
     assert summary.summary_es == "Amazon RDS for SQL Server admite backups."
     assert summary.key_points == ("Hasta 256 TiB.",)
-    assert summarizer.prompt_version == "v2"
+    assert summarizer.prompt_version == "v3"
 
 
 def test_schema_is_strict() -> None:
@@ -140,3 +140,11 @@ def test_prompt_v2_keeps_official_names() -> None:
     prompt = load_prompt("v2")
     assert '"Amazon RDS for SQL Server", nunca "Amazon RDS para SQL Server"' in prompt
     assert load_prompt("v1") != prompt
+
+
+def test_prompt_v3_limits_lists_to_verifiable_names() -> None:
+    prompt = load_prompt("v3")
+    assert "US East (N. Virginia) es us-east-1" in prompt
+    assert '"Asia Pacific (Mumbai)", nunca "Asia Pacífico (Bombay)"' in prompt
+    assert "No incluyas hardware de terceros" in prompt
+    assert load_prompt("v2") != prompt

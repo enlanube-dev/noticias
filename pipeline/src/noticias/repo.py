@@ -48,25 +48,37 @@ class NewsRepository:
     def get(self, item_id: str) -> dict[str, Any] | None:
         return self._table.get_item(Key={"id": item_id}).get("Item")
 
-    def list_pending(self, created_before: datetime, limit: int) -> list[dict[str, Any]]:
-        pending: list[dict[str, Any]] = []
+    def _scan_news(
+        self, condition: str, values: dict[str, Any], limit: int
+    ) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
         arguments: dict[str, Any] = {
-            "FilterExpression": "#kind = :news AND #status = :pending AND created_at < :cutoff",
+            "FilterExpression": f"#kind = :news AND {condition}",
             "ExpressionAttributeNames": {"#kind": "kind", "#status": "status"},
-            "ExpressionAttributeValues": {
-                ":news": KIND_NEWS,
-                ":pending": Status.PENDING.value,
-                ":cutoff": created_before.isoformat(),
-            },
+            "ExpressionAttributeValues": {":news": KIND_NEWS, **values},
         }
-        while len(pending) < limit:
+        while len(found) < limit:
             page = self._table.scan(**arguments)
-            pending += page.get("Items", [])
+            found += page.get("Items", [])
             if "LastEvaluatedKey" not in page:
                 break
             arguments["ExclusiveStartKey"] = page["LastEvaluatedKey"]
-        pending.sort(key=lambda record: record["created_at"])
-        return pending[:limit]
+        found.sort(key=lambda record: record["created_at"])
+        return found[:limit]
+
+    def list_pending(self, created_before: datetime, limit: int) -> list[dict[str, Any]]:
+        return self._scan_news(
+            "#status = :pending AND created_at < :cutoff",
+            {":pending": Status.PENDING.value, ":cutoff": created_before.isoformat()},
+            limit,
+        )
+
+    def list_needs_review(self, limit: int) -> list[dict[str, Any]]:
+        return self._scan_news(
+            "#status = :review AND attribute_exists(title_es)",
+            {":review": Status.NEEDS_REVIEW.value},
+            limit,
+        )
 
     def get_feed_state(self, source_id: str) -> FeedState:
         record = self.get(SOURCE_PREFIX + source_id) or {}
@@ -110,6 +122,26 @@ class NewsRepository:
                 "services": list(summary.services),
                 "regions": list(summary.regions),
             }
+        return self._update_status(item_id, values, status, Status.PENDING, now)
+
+    def save_recheck(
+        self, item_id: str, *, status: Status, issues: list[str], now: datetime
+    ) -> bool:
+        values: dict[str, Any] = {
+            "status": status.value,
+            "fidelity_issues": issues,
+            "rechecked_at": now.isoformat(),
+        }
+        return self._update_status(item_id, values, status, Status.NEEDS_REVIEW, now)
+
+    def _update_status(
+        self,
+        item_id: str,
+        values: dict[str, Any],
+        status: Status,
+        expected: Status,
+        now: datetime,
+    ) -> bool:
         if status is Status.PUBLISHED:
             values["feed"] = FEED_INDEX_VALUE
         names = {f"#f{index}": name for index, name in enumerate(values)}
@@ -119,9 +151,9 @@ class NewsRepository:
             self._table.update_item(
                 Key={"id": item_id},
                 UpdateExpression=f"SET {assignments}",
-                ConditionExpression="#status = :pending",
+                ConditionExpression="#status = :expected",
                 ExpressionAttributeNames=names | {"#status": "status"},
-                ExpressionAttributeValues=placeholders | {":pending": Status.PENDING.value},
+                ExpressionAttributeValues=placeholders | {":expected": expected.value},
             )
         except ClientError as error:
             if _condition_failed(error):
