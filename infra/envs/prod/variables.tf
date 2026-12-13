@@ -40,7 +40,7 @@ variable "alert_email" {
 }
 
 variable "summarize_enabled" {
-  description = "Activa el resumen con Bedrock. Requiere acceso al modelo y cuota de tokens aprobada."
+  description = "Activa el stream hacia la Lambda de resumen y el barrido diario. Requiere la API key del proveedor en SSM."
   type        = bool
-  default     = false
+  default     = true
 }

@@ -69,6 +69,26 @@ data "aws_iam_policy_document" "workload_boundary" {
   }
 
   statement {
+    sid       = "Parameters"
+    effect    = "Allow"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter/${local.name}/*"]
+  }
+
+  statement {
+    sid       = "ParameterDecryption"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${local.region}.amazonaws.com"]
+    }
+  }
+
+  statement {
     sid    = "Queues"
     effect = "Allow"
     actions = [

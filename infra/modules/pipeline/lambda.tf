@@ -89,7 +89,7 @@ resource "aws_lambda_function_event_invoke_config" "ingest" {
 
 resource "aws_lambda_function" "summarize" {
   function_name = local.summarize_name
-  description   = "Resume en español las noticias nuevas con Bedrock y verifica su fidelidad."
+  description   = "Resume en español las noticias nuevas con Claude y verifica su fidelidad."
   role          = aws_iam_role.summarize.arn
   runtime       = var.lambda_runtime
   architectures = ["arm64"]
@@ -100,8 +100,10 @@ resource "aws_lambda_function" "summarize" {
 
   environment {
     variables = {
-      TABLE_NAME       = aws_dynamodb_table.news.name
-      BEDROCK_MODEL_ID = var.bedrock_model_id
+      TABLE_NAME                   = aws_dynamodb_table.news.name
+      LLM_PROVIDER                 = var.llm_provider
+      LLM_MODEL_ID                 = var.llm_model_id
+      OPENROUTER_API_KEY_PARAMETER = var.openrouter_api_key_parameter
     }
   }
 

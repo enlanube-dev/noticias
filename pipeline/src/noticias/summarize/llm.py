@@ -3,12 +3,26 @@ import re
 from importlib import resources
 from typing import Any, Protocol
 
-from anthropic import AnthropicBedrockMantle
+from anthropic import Anthropic, AnthropicBedrockMantle
 
 from noticias.models import Item, Summary
 
-PROMPT_VERSION = "v1"
-DEFAULT_MODEL_ID = "anthropic.claude-haiku-5-5"
+PROMPT_VERSION = "v2"
+OPENROUTER = "openrouter"
+BEDROCK = "bedrock"
+PROVIDERS = (OPENROUTER, BEDROCK)
+DEFAULT_MODEL_IDS = {
+    OPENROUTER: "anthropic/claude-haiku-5.5",
+    BEDROCK: "anthropic.claude-haiku-5-5",
+}
+OPENROUTER_BASE_URL = "https://openrouter.ai/api"
+OPENROUTER_HEADERS = {
+    "HTTP-Referer": "https://noticias.enlanube.dev",
+    "X-Title": "noticias enlanube",
+}
+OPENROUTER_ROUTING = {
+    "provider": {"require_parameters": True, "data_collection": "deny"},
+}
 DEFAULT_EFFORT = "low"
 DEFAULT_MAX_TOKENS = 4096
 
@@ -86,17 +100,19 @@ def parse_summary(raw: str) -> Summary:
     )
 
 
-class BedrockSummarizer:
+class ClaudeSummarizer:
     def __init__(
         self,
         client: Any,
-        model_id: str = DEFAULT_MODEL_ID,
+        model_id: str,
         *,
         effort: str = DEFAULT_EFFORT,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         prompt_version: str = PROMPT_VERSION,
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         self._client = client
+        self._extra_body = extra_body
         self._model_id = model_id
         self._effort = effort
         self._max_tokens = max_tokens
@@ -122,6 +138,7 @@ class BedrockSummarizer:
                 "effort": self._effort,
                 "format": {"type": "json_schema", "schema": SUMMARY_SCHEMA},
             },
+            extra_body=self._extra_body,
         )
         self.last_usage = response.usage
         if response.stop_reason == "refusal":
@@ -132,8 +149,38 @@ class BedrockSummarizer:
         return parse_summary(raw)
 
 
+def build_openrouter_summarizer(api_key: str, model_id: str | None = None) -> ClaudeSummarizer:
+    if not api_key:
+        raise ValueError("falta la API key de OpenRouter")
+    client = Anthropic(
+        base_url=OPENROUTER_BASE_URL,
+        auth_token=api_key,
+        default_headers=OPENROUTER_HEADERS,
+    )
+    return ClaudeSummarizer(
+        client, model_id or DEFAULT_MODEL_IDS[OPENROUTER], extra_body=OPENROUTER_ROUTING
+    )
+
+
 def build_bedrock_summarizer(
-    region: str, model_id: str = DEFAULT_MODEL_ID, profile: str | None = None
-) -> BedrockSummarizer:
+    region: str, model_id: str | None = None, profile: str | None = None
+) -> ClaudeSummarizer:
     client = AnthropicBedrockMantle(aws_region=region, aws_profile=profile)
-    return BedrockSummarizer(client, model_id)
+    return ClaudeSummarizer(client, model_id or DEFAULT_MODEL_IDS[BEDROCK])
+
+
+def build_summarizer(
+    provider: str,
+    *,
+    region: str | None = None,
+    model_id: str | None = None,
+    api_key: str | None = None,
+    profile: str | None = None,
+) -> ClaudeSummarizer:
+    if provider == OPENROUTER:
+        return build_openrouter_summarizer(api_key or "", model_id)
+    if provider == BEDROCK:
+        if not region:
+            raise ValueError("Bedrock requiere una región")
+        return build_bedrock_summarizer(region, model_id, profile)
+    raise ValueError(f"proveedor desconocido: {provider!r} (opciones: {', '.join(PROVIDERS)})")

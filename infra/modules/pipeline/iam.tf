@@ -59,10 +59,40 @@ data "aws_iam_policy_document" "summarize" {
     resources = [aws_sqs_queue.summarize_dlq.arn]
   }
 
-  statement {
-    sid       = "Bedrock"
-    actions   = ["bedrock-mantle:CreateInference"]
-    resources = ["*"]
+  dynamic "statement" {
+    for_each = local.uses_openrouter ? [] : [true]
+
+    content {
+      sid       = "Bedrock"
+      actions   = ["bedrock-mantle:CreateInference"]
+      resources = ["*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.uses_openrouter ? [true] : []
+
+    content {
+      sid       = "OpenRouterKey"
+      actions   = ["ssm:GetParameter"]
+      resources = [local.openrouter_parameter_arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.uses_openrouter ? [true] : []
+
+    content {
+      sid       = "OpenRouterKeyDecrypt"
+      actions   = ["kms:Decrypt"]
+      resources = ["*"]
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["ssm.${local.region}.amazonaws.com"]
+      }
+    }
   }
 }
 
@@ -87,7 +117,7 @@ resource "aws_iam_role_policy" "ingest" {
 resource "aws_iam_role" "summarize" {
   name                 = local.summarize_name
   path                 = var.workload_role_path
-  description          = "Lambda de resumen con Bedrock."
+  description          = "Lambda de resumen con Claude."
   assume_role_policy   = data.aws_iam_policy_document.lambda_trust.json
   permissions_boundary = var.workload_boundary_arn
 

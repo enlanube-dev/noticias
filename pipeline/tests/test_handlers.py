@@ -2,8 +2,10 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
+import boto3
 import pytest
 from boto3.dynamodb.types import TypeSerializer
+from moto import mock_aws
 
 from noticias.handlers import ingest, summarize
 from noticias.models import Item, Status, Summary
@@ -239,3 +241,27 @@ def test_sweep_respects_limit(repo: NewsRepository, rds_item: Item) -> None:
     counts = summarize.sweep(repo, summarizer, limit=2, now=lambda: NOW)
     assert counts["pending"] == 2
     assert [item.url.rsplit("-", 1)[1] for item in summarizer.calls] == ["2/", "1/"]
+
+
+def test_summarizer_from_env_reads_key_from_ssm(aws_env: None) -> None:
+    with mock_aws():
+        ssm = boto3.client("ssm", region_name="us-east-1")
+        ssm.put_parameter(
+            Name="/noticias/openrouter-api-key", Value="or-secret", Type="SecureString"
+        )
+        summarizer = summarize.summarizer_from_env(
+            {
+                "LLM_PROVIDER": "openrouter",
+                "OPENROUTER_API_KEY_PARAMETER": "/noticias/openrouter-api-key",
+            },
+            ssm,
+        )
+    assert summarizer.model_id == "anthropic/claude-haiku-5.5"
+    assert summarizer._client.auth_token == "or-secret"
+
+
+def test_summarizer_from_env_bedrock_skips_ssm() -> None:
+    summarizer = summarize.summarizer_from_env(
+        {"LLM_PROVIDER": "bedrock", "AWS_REGION": "us-east-1", "LLM_MODEL_ID": "otro-modelo"}
+    )
+    assert summarizer.model_id == "otro-modelo"

@@ -1,6 +1,6 @@
 import logging
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any
@@ -12,11 +12,11 @@ from noticias.models import Item, Status
 from noticias.repo import KIND_NEWS, NewsRepository
 from noticias.summarize import fidelity
 from noticias.summarize.llm import (
-    DEFAULT_MODEL_ID,
+    OPENROUTER,
     Summarizer,
     SummaryError,
     SummaryRefusedError,
-    build_bedrock_summarizer,
+    build_summarizer,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -143,16 +143,32 @@ def _repo(table_name: str) -> NewsRepository:
     return NewsRepository(boto3.resource("dynamodb").Table(table_name))
 
 
+def read_parameter(name: str, client: Any = None) -> str:
+    ssm = client or boto3.client("ssm")
+    return ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+
+
+def summarizer_from_env(env: Mapping[str, str], ssm: Any = None) -> Summarizer:
+    provider = env.get("LLM_PROVIDER", OPENROUTER)
+    api_key = None
+    if provider == OPENROUTER:
+        api_key = read_parameter(env["OPENROUTER_API_KEY_PARAMETER"], ssm)
+    return build_summarizer(
+        provider,
+        region=env.get("AWS_REGION"),
+        model_id=env.get("LLM_MODEL_ID") or None,
+        api_key=api_key,
+    )
+
+
 @cache
-def _summarizer(region: str, model_id: str) -> Summarizer:
-    return build_bedrock_summarizer(region, model_id)
+def _summarizer() -> Summarizer:
+    return summarizer_from_env(os.environ)
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     repo = _repo(os.environ["TABLE_NAME"])
-    summarizer = _summarizer(
-        os.environ["AWS_REGION"], os.environ.get("BEDROCK_MODEL_ID", DEFAULT_MODEL_ID)
-    )
+    summarizer = _summarizer()
     if event.get("action") == SWEEP_ACTION:
         return sweep(
             repo,

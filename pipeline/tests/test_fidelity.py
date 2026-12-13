@@ -72,3 +72,26 @@ def test_digits_inside_names_are_ignored(rds_item: Item) -> None:
     item = replace(rds_item, source_text=rds_item.source_text + "\nWorks with Amazon S3 and EC2.")
     summary = replace(CLEAN, key_points=("Funciona con Amazon S3 y EC2.",))
     assert check(summary, item) == []
+
+
+@pytest.mark.parametrize(
+    ("source_text", "service"),
+    [
+        ("Clusters are available in preview for Aurora MySQL.", "Amazon Aurora MySQL"),
+        ("We introduced the Security Hub Extended plan.", "AWS Security Hub Extended plan"),
+        ("Access to the API is controlled with IAM policies.", "AWS IAM"),
+        ("It returns your AWS SDK and CLI calls in milliseconds.", "AWS CLI"),
+    ],
+)
+def test_brand_prefix_added_by_the_model_is_accepted(
+    rds_item: Item, source_text: str, service: str
+) -> None:
+    item = replace(rds_item, source_text=f"{rds_item.source_text}\n{source_text}")
+    summary = replace(CLEAN, summary_es=f"{CLEAN.summary_es} Usa {service}.", services=(service,))
+    assert check(summary, item) == []
+
+
+def test_brand_prefix_needs_whole_word(rds_item: Item) -> None:
+    item = replace(rds_item, source_text=f"{rds_item.source_text}\nThanks to William.")
+    summary = replace(CLEAN, services=("AWS IAM",))
+    assert "servicio listado que no está en la fuente: AWS IAM" in check(summary, item)

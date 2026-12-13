@@ -24,10 +24,27 @@ variable "lambda_runtime" {
   default     = "python3.15"
 }
 
-variable "bedrock_model_id" {
-  description = "Modelo de Bedrock para los resúmenes."
+variable "llm_provider" {
+  description = "Proveedor del modelo de resumen: openrouter o bedrock."
   type        = string
-  default     = "anthropic.claude-haiku-5-5"
+  default     = "openrouter"
+
+  validation {
+    condition     = contains(["openrouter", "bedrock"], var.llm_provider)
+    error_message = "llm_provider debe ser openrouter o bedrock."
+  }
+}
+
+variable "llm_model_id" {
+  description = "ID del modelo en el proveedor elegido. Vacío usa el default del pipeline (Claude Haiku 5.5)."
+  type        = string
+  default     = ""
+}
+
+variable "openrouter_api_key_parameter" {
+  description = "Parámetro SecureString de SSM con la API key de OpenRouter. Se crea a mano, fuera de OpenTofu."
+  type        = string
+  default     = "/noticias/openrouter-api-key"
 }
 
 variable "summarize_enabled" {

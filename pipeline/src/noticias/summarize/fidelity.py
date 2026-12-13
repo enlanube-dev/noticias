@@ -38,6 +38,7 @@ NUMBER_WORDS = {
     "dozen": "12",
 }
 WORD = re.compile(r"[a-z]+")
+BRANDS = ("amazon ", "aws ")
 
 
 def normalize(text: str) -> str:
@@ -55,9 +56,24 @@ def _source_numbers(source: str) -> set[str]:
     return numbers
 
 
+def _contains_term(term: str, source: str) -> bool:
+    pattern = rf"(?<![\w-]){re.escape(term)}(?![\w-])"
+    return re.search(pattern, source) is not None
+
+
+def _name_present(name: str, source: str) -> bool:
+    normalized = normalize(name)
+    if normalized in source:
+        return True
+    for brand in BRANDS:
+        if normalized.startswith(brand):
+            return _contains_term(normalized.removeprefix(brand), source)
+    return False
+
+
 def _service_present(name: str, source: str) -> bool:
     words = name.split()
-    return any(normalize(" ".join(words[:size])) in source for size in range(len(words), 1, -1))
+    return any(_name_present(" ".join(words[:size]), source) for size in range(len(words), 1, -1))
 
 
 def _texts(summary: Summary) -> list[str]:
@@ -94,7 +110,7 @@ def check(summary: Summary, item: Item) -> list[str]:
     issues += [
         f"servicio listado que no está en la fuente: {name}"
         for name in summary.services
-        if normalize(name) not in source
+        if not _name_present(name, source)
     ]
     issues += [
         f"región listada que no está en la fuente: {code}"

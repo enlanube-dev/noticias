@@ -488,6 +488,9 @@ dynamodb = [
     { name = "docker" },
     { name = "py-partiql-parser" },
 ]
+ssm = [
+    { name = "pyyaml" },
+]
 
 [[package]]
 name = "noticias"
@@ -503,7 +506,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "botocore", extra = ["crt"] },
-    { name = "moto", extra = ["dynamodb"] },
+    { name = "moto", extra = ["dynamodb", "ssm"] },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -519,7 +522,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "botocore", extras = ["crt"], specifier = ">=1.44.23" },
-    { name = "moto", extras = ["dynamodb"], specifier = ">=5.2.7" },
+    { name = "moto", extras = ["dynamodb", "ssm"], specifier = ">=5.2.7" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.7" },
 ]
