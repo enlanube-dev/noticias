@@ -25,14 +25,19 @@ def fold(text: str) -> str:
 
 
 @cache
-def region_names() -> dict[str, str]:
+def region_labels() -> dict[str, str]:
     endpoints = Loader().load_data("endpoints")
     return {
-        code: fold(details["description"])
+        code: details["description"]
         for partition in endpoints["partitions"]
         for code, details in partition["regions"].items()
         if details.get("description")
     }
+
+
+@cache
+def region_names() -> dict[str, str]:
+    return {code: fold(label) for code, label in region_labels().items()}
 
 
 @cache

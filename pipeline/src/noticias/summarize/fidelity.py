@@ -112,6 +112,8 @@ def check(summary: Summary, item: Item) -> list[str]:
         for code in summary.regions
         if not code_in_text(code, source)
     ]
+    if normalize(summary.title_es) == normalize(item.title_en):
+        issues.append("el título no está traducido")
     if not summary.key_points:
         issues.append("el resumen no tiene puntos clave")
     return issues

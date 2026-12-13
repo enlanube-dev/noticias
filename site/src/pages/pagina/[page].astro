@@ -1,0 +1,28 @@
+---
+import type { GetStaticPaths } from "astro";
+import Listado from "../../components/Listado.astro";
+import Base from "../../layouts/Base.astro";
+import { type Pagina, paginar, todasLasNoticias } from "../../lib/noticias";
+
+export const getStaticPaths = (async () => {
+  const paginas = paginar(await todasLasNoticias()).slice(1);
+  return paginas.map((pagina) => ({ params: { page: String(pagina.numero) }, props: { pagina } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  pagina: Pagina;
+}
+
+const { pagina } = Astro.props;
+---
+
+<Base
+  title={`Noticias anteriores, página ${pagina.numero}`}
+  description="Los anuncios oficiales de los proveedores cloud, resumidos en español y con el enlace a la fuente."
+  current="portada"
+>
+  <div class="portada portada-breve">
+    <h1>Noticias anteriores</h1>
+  </div>
+  <Listado pagina={pagina} base="/" />
+</Base>

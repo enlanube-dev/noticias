@@ -1,0 +1,375 @@
+[
+  {
+    "id": "2026/12/openai-gpt-6-3-astra-on-amazon-bedrock",
+    "item_id": "c2dff0e6c705d5552711f49843d2c67fb68243ba3f3c923c993eda8eb4db68bb",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/openai-gpt-6-3-astra-on-amazon-bedrock/",
+    "published_at": "2026-12-11T18:54:00+00:00",
+    "title_en": "OpenAI GPT-6.3 Astra is generally available on Amazon Bedrock",
+    "title": "OpenAI GPT-6.3 Astra ya está disponible de forma general en Amazon Bedrock",
+    "summary": "AWS anunció la disponibilidad general de OpenAI GPT-6.3 Astra en Amazon Bedrock, presentado como el nuevo modelo insignia para programación compleja, diseño visual y trabajo profesional. Es sucesor de GPT-6.2 Astra y está diseñado para mantener el contexto entre revisiones, colaborar con menos indicaciones y completar tareas profesionales más exigentes en flujos de trabajo de programación, diseño visual, ingeniería, finanzas, legal, impuestos y análisis de datos. Los clientes pueden empezar desde la consola de Amazon Bedrock o mediante las APIs compatibles, y usar las capacidades de AWS para proteger cargas de trabajo, gobernar el acceso, monitorear el uso y auditar la actividad de invocación del modelo.",
+    "key_points": [
+      "Modelo insignia para programación compleja, diseño visual y trabajo profesional.",
+      "Sucesor de GPT-6.2 Astra.",
+      "Está diseñado para producir resultados útiles con menos instrucciones detalladas e iteraciones, mejorando la eficiencia de tokens y ayudando a reducir el costo por tarea.",
+      "Para información sobre regiones de AWS compatibles, endpoints, APIs, funciones y perfiles de inferencia, consultar la documentación de Amazon Bedrock."
+    ],
+    "services": [
+      "OpenAI GPT-6.3 Astra",
+      "Amazon Bedrock",
+      "GPT-6.2 Astra",
+      "AWS"
+    ],
+    "regions": [],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/aurora-dsql-cloudformation-cdc-streams",
+    "item_id": "6422829fecfc574a1410ba3e21982bdee8b298a36a728d78457a56f9305ffa9f",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/aurora-dsql-cloudformation-cdc-streams/",
+    "published_at": "2026-12-11T16:56:00+00:00",
+    "title_en": "Amazon Aurora DSQL now supports AWS CloudFormation for CDC streams",
+    "title": "Amazon Aurora DSQL ahora admite AWS CloudFormation para flujos de CDC",
+    "summary": "Amazon Aurora DSQL ahora permite administrar flujos de captura de cambios de datos (CDC) con AWS CloudFormation. Con el nuevo recurso AWS::DSQL::Stream, los flujos CDC se pueden gestionar como código, en la misma pila que el clúster y su destino de Kinesis. Un flujo CDC entrega los cambios confirmados a un flujo de datos de Kinesis en tu cuenta, como un registro JSON por cada fila con cambio neto.",
+    "key_points": [
+      "El flujo CDC entrega un registro JSON por cada fila con cambio neto a un Kinesis data stream en tu cuenta.",
+      "Las etiquetas de un flujo se pueden actualizar en su lugar.",
+      "En un clúster multirregión, un solo flujo en cualquier región captura los cambios confirmados en todas las regiones del clúster.",
+      "El soporte de CloudFormation para flujos CDC está disponible en todas las regiones de AWS donde Aurora DSQL está disponible.",
+      "Se aplican cargos estándar de Aurora DSQL y de Amazon Kinesis Data Streams."
+    ],
+    "services": [
+      "Amazon Aurora DSQL",
+      "AWS CloudFormation",
+      "AWS::DSQL::Stream",
+      "Amazon Kinesis Data Streams",
+      "AWS CloudFormation Template Reference",
+      "Aurora DSQL User Guide"
+    ],
+    "regions": [],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/amazon-opensearch-intelligent-ingestion-domain-structured-data-s3",
+    "item_id": "51ea8ac2b55d746aba9337e2383510b2065ddd91084d486e20b40f6557458cd0",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-opensearch-intelligent-ingestion-domain-structured-data-s3",
+    "published_at": "2026-12-10T21:22:00+00:00",
+    "title_en": "Amazon OpenSearch Service supports intelligent ingestion of structured data from Amazon S3",
+    "title": "Amazon OpenSearch Service admite la ingesta inteligente de datos estructurados desde Amazon S3",
+    "summary": "Amazon OpenSearch Service anunció que sus dominios administrados ahora admiten la ingesta inteligente de datos estructurados almacenados en Amazon S3. Esta capacidad nativa hace que los datos sean buscables en el dominio sin necesidad de crear o ejecutar un pipeline de ingesta. Permite migrar o completar datos existentes mediante un trabajo de ingesta, o mantener un índice sincronizado con un flujo de ingesta.",
+    "key_points": [
+      "Disponible en siete regiones de AWS: US East (N. Virginia), US East (Ohio), US West (Oregon), Europe (Ireland), Europe (Frankfurt), Europe (Stockholm) y Asia Pacific (Tokyo).",
+      "Lee registros en formatos JSON, NDJSON y objetos de arreglo JSON en S3.",
+      "Puede generar sparse vector embeddings durante la ingesta mediante automatic semantic enrichment.",
+      "El acceso se rige por el control de acceso detallado del dominio y no requiere administrar configuraciones de red."
+    ],
+    "services": [
+      "Amazon OpenSearch Service",
+      "Amazon S3",
+      "AWS Management Console"
+    ],
+    "regions": [
+      {
+        "code": "us-east-1",
+        "name": "US East (N. Virginia)"
+      },
+      {
+        "code": "us-east-2",
+        "name": "US East (Ohio)"
+      },
+      {
+        "code": "us-west-2",
+        "name": "US West (Oregon)"
+      },
+      {
+        "code": "eu-west-1",
+        "name": "Europe (Ireland)"
+      },
+      {
+        "code": "eu-central-1",
+        "name": "Europe (Frankfurt)"
+      },
+      {
+        "code": "eu-north-1",
+        "name": "Europe (Stockholm)"
+      },
+      {
+        "code": "ap-northeast-1",
+        "name": "Asia Pacific (Tokyo)"
+      }
+    ],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/route-53-resolver-outpost-gen-2",
+    "item_id": "ec831c61796d16d77db341d16cc8ac4c97e574c3b6a0d887cb9e71f0114d4feb",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/route-53-resolver-outpost-gen-2/",
+    "published_at": "2026-12-10T08:00:00+00:00",
+    "title_en": "Route 53 Resolver endpoints is now available on Second Generation Outpost",
+    "title": "Route 53 Resolver endpoints ya está disponible en Second Generation Outpost",
+    "summary": "Los endpoints de Amazon Route 53 Resolver ya están disponibles en bastidores multi-rack de AWS Outposts de segunda generación. Permiten la resolución DNS administrada entre tu Outpost y tu red local, y se ejecutan localmente en el Outpost. Según la fuente, DNS sigue funcionando incluso si el Outpost pierde la conexión con la Región principal.",
+    "key_points": [
+      "Se pueden crear endpoints Resolver IPv4 de entrada y de salida en Outposts multi-rack de segunda generación.",
+      "Los endpoints de entrada permiten que los sistemas locales resuelvan nombres alojados en el Outpost; los de salida permiten que el Outpost resuelva nombres locales.",
+      "La capacidad ya estaba disponible en bastidores Outposts de primera generación.",
+      "El precio es el mismo que en primera generación: $0.125 por ENI por hora."
+    ],
+    "services": [
+      "Amazon Route 53 Resolver",
+      "AWS Outposts"
+    ],
+    "regions": [
+      {
+        "code": "us-east-1",
+        "name": "US East (N. Virginia)"
+      },
+      {
+        "code": "us-east-2",
+        "name": "US East (Ohio)"
+      },
+      {
+        "code": "us-west-1",
+        "name": "US West (N. California)"
+      },
+      {
+        "code": "us-west-2",
+        "name": "US West (Oregon)"
+      }
+    ],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/aws-quick-talk-preview",
+    "item_id": "1da68a82dd4a54974053d535c8763c439feaaf2dd642ab710e6f1ba50d39d394",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/aws-quick-talk-preview/",
+    "published_at": "2026-12-09T18:44:00+00:00",
+    "title_en": "You can now talk with AWS Quick (Preview)",
+    "title": "Ya puedes hablar con AWS Quick (Vista previa)",
+    "summary": "AWS Quick ahora permite mantener una conversación por voz sobre tu calendario, correo electrónico y mensajes, tanto en escritorio como en dispositivos móviles, en fase de vista previa. Está pensado para momentos en los que necesitas respuestas y escribir no es práctico, como entre reuniones o lejos de tu escritorio. Para solicitudes de varios pasos, como investigaciones, el modo de voz delega el trabajo en Quick y te avisa cuando los resultados están listos; las acciones que requieren tu aprobación, como enviar un correo, se aprueban en pantalla.",
+    "key_points": [
+      "Disponible en vista previa para escritorio y dispositivos móviles.",
+      "Permite conversar por voz sobre calendario, correo electrónico y mensajes.",
+      "Las acciones que requieren aprobación, como enviar un correo, se confirman en pantalla.",
+      "Disponible en las regiones US East (N. Virginia) y US West (Oregon)."
+    ],
+    "services": [
+      "AWS Quick"
+    ],
+    "regions": [
+      {
+        "code": "us-east-1",
+        "name": "US East (N. Virginia)"
+      },
+      {
+        "code": "us-west-2",
+        "name": "US West (Oregon)"
+      }
+    ],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/atx-dotnet-validation",
+    "item_id": "5d98bc855f53b1899a6f015ed529b2e409e6a370ddbd5a991c52862de07a19b2",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/atx-dotnet-validation",
+    "published_at": "2026-12-09T17:00:00+00:00",
+    "title_en": "AWS Transform now validates modernized .NET applications (Preview)",
+    "title": "AWS Transform ahora valida aplicaciones .NET modernizadas (Vista previa)",
+    "summary": "AWS anunció la vista previa de las capacidades de validación para la modernización de .NET en AWS Transform. La herramienta verifica que la aplicación transformada se comporte como la original mediante validación de completitud del código, validación de UI y validación funcional, y corrige las diferencias que encuentra. El informe de transformación incluye el resultado de cada validación.",
+    "key_points": [
+      "Tres tipos de validación: completitud del código, UI y funcional.",
+      "La validación de UI y funcional se activa con la opción Run and validate applications al iniciar un trabajo en Visual Studio o en la experiencia web de AWS Transform.",
+      "Para trabajos iniciados en la experiencia web, la validación se ejecuta en Visual Studio.",
+      "Las capacidades están disponibles sin costo adicional."
+    ],
+    "services": [
+      "AWS Transform",
+      "Visual Studio"
+    ],
+    "regions": [
+      {
+        "code": "us-east-1",
+        "name": "US East (N. Virginia)"
+      },
+      {
+        "code": "ca-central-1",
+        "name": "Canada (Central)"
+      },
+      {
+        "code": "ap-south-1",
+        "name": "Asia Pacific (Mumbai)"
+      },
+      {
+        "code": "ap-northeast-2",
+        "name": "Asia Pacific (Seoul)"
+      },
+      {
+        "code": "ap-southeast-2",
+        "name": "Asia Pacific (Sydney)"
+      },
+      {
+        "code": "ap-northeast-1",
+        "name": "Asia Pacific (Tokyo)"
+      },
+      {
+        "code": "eu-central-1",
+        "name": "Europe (Frankfurt)"
+      },
+      {
+        "code": "eu-west-2",
+        "name": "Europe (London)"
+      }
+    ],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/connect-email-extraction",
+    "item_id": "877d4d6d06f99ba3e2984fd0477d93b9da32511f8747509e8b8e5996c892d4e4",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/connect-email-extraction/",
+    "published_at": "2026-12-08T20:15:00+00:00",
+    "title_en": "Amazon Connect Customer supports information extraction for customer emails",
+    "title": "Amazon Connect Customer admite la extracción de información de correos electrónicos de clientes",
+    "summary": "Amazon Connect Customer extrae automáticamente datos clave de los correos electrónicos de los clientes y de sus archivos adjuntos, para priorizar solicitudes urgentes, enrutar los correos al equipo correcto y resolver problemas más rápido. El nuevo bloque de flujo Information Extraction identifica la intención, el sentimiento y el idioma del cliente, y captura valores especificados, como números de pedido y de solicitud. La función está disponible en las regiones indicadas.",
+    "key_points": [
+      "El bloque Information Extraction identifica la intención, el sentimiento y el idioma del cliente.",
+      "Se pueden capturar valores especificados, como order IDs y application numbers.",
+      "Para comenzar, se describe qué extraer en la pestaña Information Extraction de la sección Rules.",
+      "Está disponible en US East (N. Virginia), US West (Oregon), Asia Pacific (Seoul), Asia Pacific (Singapore), Asia Pacific (Sydney), Asia Pacific (Tokyo), Canada (Central), Europe (Frankfurt) y Europe (London)."
+    ],
+    "services": [
+      "Amazon Connect Customer",
+      "Information Extraction"
+    ],
+    "regions": [
+      {
+        "code": "us-east-1",
+        "name": "US East (N. Virginia)"
+      },
+      {
+        "code": "us-west-2",
+        "name": "US West (Oregon)"
+      },
+      {
+        "code": "ap-northeast-2",
+        "name": "Asia Pacific (Seoul)"
+      },
+      {
+        "code": "ap-southeast-1",
+        "name": "Asia Pacific (Singapore)"
+      },
+      {
+        "code": "ap-southeast-2",
+        "name": "Asia Pacific (Sydney)"
+      },
+      {
+        "code": "ap-northeast-1",
+        "name": "Asia Pacific (Tokyo)"
+      },
+      {
+        "code": "ca-central-1",
+        "name": "Canada (Central)"
+      },
+      {
+        "code": "eu-central-1",
+        "name": "Europe (Frankfurt)"
+      },
+      {
+        "code": "eu-west-2",
+        "name": "Europe (London)"
+      }
+    ],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  },
+  {
+    "id": "2026/12/healthomics-flexible-accelerator-selection",
+    "item_id": "fe7b1a5d2203a5d8a89308908c321fe002b8cff76c917b46849abed94bb0145e",
+    "provider": "aws",
+    "source": "aws-whats-new",
+    "source_name": "AWS What's New",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/healthomics-flexible-accelerator-selection/",
+    "published_at": "2026-12-08T08:00:00+00:00",
+    "title_en": "AWS HealthOmics now supports flexible accelerator selection",
+    "title": "AWS HealthOmics ahora admite selección flexible de aceleradores",
+    "summary": "AWS HealthOmics anunció que sus flujos de trabajo privados ahora admiten selección flexible de aceleradores. Permite especificar varios tipos de aceleradores y un rango de requisitos de recursos para una tarea, en lugar de un único tipo y tamaño, lo que permite a HealthOmics buscar un conjunto más amplio de instancias y acelerar la ubicación de la tarea. Está disponible para flujos de trabajo WDL y Nextflow en todas las regiones de AWS donde AWS HealthOmics está disponible.",
+    "key_points": [
+      "Permite especificar varios tipos de aceleradores compatibles y tamaños de instancia mediante rangos de vCPU y memoria, además de cualquier requisito de discos.",
+      "HealthOmics busca simultáneamente en todos los tipos de instancia coincidentes y ejecuta la tarea en la primera coincidencia disponible.",
+      "Disponible para flujos de trabajo WDL y Nextflow en todas las regiones donde AWS HealthOmics está disponible.",
+      "Las regiones mencionadas son US East (N. Virginia, Ohio), US West (Oregon), Europe (Frankfurt, Ireland, London), Israel (Tel Aviv) y Asia Pacific (Singapore, Seoul, Tokyo)."
+    ],
+    "services": [
+      "AWS HealthOmics",
+      "AWS HealthOmics User Guide"
+    ],
+    "regions": [
+      {
+        "code": "us-east-1",
+        "name": "US East (N. Virginia)"
+      },
+      {
+        "code": "us-east-2",
+        "name": "US East (Ohio)"
+      },
+      {
+        "code": "us-west-2",
+        "name": "US West (Oregon)"
+      },
+      {
+        "code": "eu-central-1",
+        "name": "Europe (Frankfurt)"
+      },
+      {
+        "code": "eu-west-1",
+        "name": "Europe (Ireland)"
+      },
+      {
+        "code": "eu-west-2",
+        "name": "Europe (London)"
+      },
+      {
+        "code": "il-central-1",
+        "name": "Israel (Tel Aviv)"
+      },
+      {
+        "code": "ap-southeast-1",
+        "name": "Asia Pacific (Singapore)"
+      },
+      {
+        "code": "ap-northeast-2",
+        "name": "Asia Pacific (Seoul)"
+      },
+      {
+        "code": "ap-northeast-1",
+        "name": "Asia Pacific (Tokyo)"
+      }
+    ],
+    "model_id": "anthropic/claude-haiku-5.5",
+    "prompt_version": "v2"
+  }
+]

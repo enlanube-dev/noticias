@@ -154,3 +154,8 @@ def test_region_names_grouped_by_area_are_recognized(rds_item: Item) -> None:
     assert check(replace(summary, regions=("us-west-2",)), item) == [
         "región listada que no está en la fuente: us-west-2"
     ]
+
+
+def test_untranslated_title_is_flagged(rds_item: Item) -> None:
+    summary = replace(CLEAN, title_es=rds_item.title_en.upper())
+    assert "el título no está traducido" in check(summary, rds_item)

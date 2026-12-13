@@ -1,12 +1,14 @@
 from datetime import datetime
 from typing import Any
 
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from noticias.models import Item, Status, Summary
 from noticias.sources.http import FeedState
 
 FEED_INDEX_VALUE = "ALL"
+INDEX_BY_DATE = "by_date"
 META_LAST_CHANGE = "META#last_change"
 SOURCE_PREFIX = "SOURCE#"
 KIND_NEWS = "news"
@@ -65,6 +67,20 @@ class NewsRepository:
             arguments["ExclusiveStartKey"] = page["LastEvaluatedKey"]
         found.sort(key=lambda record: record["created_at"])
         return found[:limit]
+
+    def list_published(self) -> list[dict[str, Any]]:
+        published: list[dict[str, Any]] = []
+        arguments: dict[str, Any] = {
+            "IndexName": INDEX_BY_DATE,
+            "KeyConditionExpression": Key("feed").eq(FEED_INDEX_VALUE),
+            "ScanIndexForward": False,
+        }
+        while True:
+            page = self._table.query(**arguments)
+            published += page.get("Items", [])
+            if "LastEvaluatedKey" not in page:
+                return published
+            arguments["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
     def list_pending(self, created_before: datetime, limit: int) -> list[dict[str, Any]]:
         return self._scan_news(

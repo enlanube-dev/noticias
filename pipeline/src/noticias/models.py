@@ -31,6 +31,7 @@ class Status(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Source:
     id: str
+    name: str
     provider: str
     adapter: str
     url: str

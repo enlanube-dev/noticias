@@ -1,0 +1,24 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="Buscar"
+  description="Busca entre los anuncios oficiales de los proveedores cloud resumidos en español."
+  current="buscar"
+>
+  <link slot="head" rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
+  <script slot="head" type="module" src="/pagefind/pagefind-component-ui.js" is:inline></script>
+  <div class="portada portada-breve">
+    <h1>Buscar</h1>
+    <p>Busca por servicio, región o tema. Los resultados salen de los resúmenes en español.</p>
+  </div>
+  <div class="buscador">
+    <pagefind-input placeholder="Por ejemplo: Lambda, us-east-1, Bedrock"></pagefind-input>
+    <pagefind-summary></pagefind-summary>
+    <pagefind-results></pagefind-results>
+  </div>
+  <noscript>
+    <p class="vacio">La búsqueda necesita JavaScript. Sin él puedes recorrer la portada por fecha.</p>
+  </noscript>
+</Base>

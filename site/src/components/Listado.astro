@@ -1,0 +1,51 @@
+---
+import { agruparPorDia, enlace, extracto, type Pagina, urlPagina } from "../lib/noticias";
+import Riel from "./Riel.astro";
+
+interface Props {
+  pagina: Pagina;
+  base: string;
+}
+
+const { pagina, base } = Astro.props;
+const dias = agruparPorDia(pagina.noticias);
+const anterior = pagina.numero > 1 ? urlPagina(base, pagina.numero - 1) : undefined;
+const siguiente = pagina.numero < pagina.total ? urlPagina(base, pagina.numero + 1) : undefined;
+---
+
+{
+  dias.length === 0 ? (
+    <p class="vacio">Todavía no hay noticias publicadas. La primera ingesta corre cada hora.</p>
+  ) : (
+    dias.map((dia) => (
+      <section class="dia" aria-labelledby={`dia-${dia.clave}`}>
+        <Riel fecha={dia.fecha} id={`dia-${dia.clave}`} />
+        <ol class="noticias">
+          {dia.noticias.map((noticia) => (
+            <li>
+              <article class="noticia">
+                <h3>
+                  <a href={enlace(noticia)}>{noticia.data.title}</a>
+                </h3>
+                <p class="noticia-extracto">{extracto(noticia.data.summary)}</p>
+                <p class="noticia-fuente">{noticia.data.source_name}</p>
+              </article>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))
+  )
+}
+
+{
+  pagina.total > 1 && (
+    <nav class="paginas" aria-label="Páginas">
+      {anterior ? <a href={anterior} rel="prev">Más recientes</a> : <span />}
+      <p>
+        Página {pagina.numero} de {pagina.total}
+      </p>
+      {siguiente ? <a href={siguiente} rel="next">Anteriores</a> : <span />}
+    </nav>
+  )
+}

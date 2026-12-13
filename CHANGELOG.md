@@ -2,6 +2,30 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: fase 3, sitio estático
+
+### Agregado
+- **Sitio en `site/`** con Astro 7.5.1, Pagefind 1.6.0 y Node.js 26 LTS:
+  - portada paginada y agrupada por día, una página por noticia, listado por proveedor, búsqueda, RSS en español, sitemap y 404;
+  - colección de contenido con el loader `file()` y esquema validado;
+  - fuentes autohospedadas (Schibsted Grotesk y Literata) con la API de fuentes de Astro;
+  - modo claro y oscuro, contraste AA, foco visible y sin JavaScript fuera de la búsqueda.
+- **`pipeline/scripts/export_news.py`** y el módulo `noticias.export`: exportan las noticias publicadas con direcciones estables y regiones con su nombre oficial.
+- **`NewsRepository.list_published()`**: consulta el índice `by_date` de la más nueva a la más antigua.
+- **Nombre visible de cada fuente** (`name` en `config/sources.yaml`).
+- **Workflow `site`**: `npm ci`, `npm audit`, `astro check`, build con datos de ejemplo y verificación de las páginas generadas. Dependabot vigila `site/` (npm).
+- **Shields** del workflow `site`, Astro y Node.js.
+- **Verificación de título sin traducir:** si el título en español queda igual al original, la noticia va a revisión. La primera revisión visual del sitio encontró uno publicado así.
+
+### Corregido
+- **Regiones guardadas como nombre** en noticias resumidas antes de la normalización: el export también las convierte a códigos, así que no se muestran duplicadas.
+
+### Decisiones
+- **La dirección de una noticia sale de la URL de la fuente**, no del título en español: el título puede cambiar si se vuelve a resumir, la dirección no.
+- **El sitio no publica el texto original del feed**, solo el resumen y el enlace.
+- **Diseño a partir de la fecha** (riel de almanaque), en lugar de tarjetas, para un contenido que es una secuencia diaria.
+- **`css-what` forzado a 8.1.0** para cerrar 4 vulnerabilidades moderadas que llegan por `svgo`, que aún no publica una versión compatible.
+
 ## [Sin publicar]: ajustes tras la primera ejecución en producción
 
 ### Agregado

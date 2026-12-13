@@ -1,0 +1,22 @@
+---
+import { partesFecha } from "../lib/noticias";
+
+interface Props {
+  fecha: Date;
+  nivel?: "h2" | "p";
+  id?: string;
+}
+
+const { fecha, nivel = "h2", id } = Astro.props;
+const partes = partesFecha(fecha);
+const Etiqueta = nivel;
+---
+
+<Etiqueta class="riel" id={id}>
+  <time datetime={partes.iso}>
+    <span class="riel-numero" aria-hidden="true">{partes.numero}</span>
+    <span class="riel-mes" aria-hidden="true">{partes.mes}</span>
+    <span class="riel-semana" aria-hidden="true">{partes.semana}</span>
+    <span class="oculto">{partes.completa}</span>
+  </time>
+</Etiqueta>
