@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <style>
-    rect { fill: #006d77; }
-    text { fill: #f2f5f8; }
-    @media (prefers-color-scheme: dark) {
-      rect { fill: #5cc8d0; }
-      text { fill: #0f1720; }
+    rect { fill: #0d1117; }
+    path { stroke: #38bdf8; }
+    @media (prefers-color-scheme: light) {
+      rect { fill: #f8fafc; }
+      path { stroke: #0369a1; }
     }
   </style>
   <rect width="32" height="32" rx="7" />
-  <text x="16" y="23" font-family="system-ui, sans-serif" font-size="20" font-weight="800" text-anchor="middle">n</text>
+  <path transform="translate(4 4)" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

@@ -1,37 +1,44 @@
 ---
 import type { GetStaticPaths } from "astro";
-import Listado from "../../../components/Listado.astro";
+import Feed from "../../../components/Feed.astro";
 import Base from "../../../layouts/Base.astro";
 import { nombreProveedor, type Pagina, paginar, todasLasNoticias } from "../../../lib/noticias";
 
 export const getStaticPaths = (async () => {
   const noticias = await todasLasNoticias();
   const proveedores = [...new Set(noticias.map((noticia) => noticia.data.provider))];
-  return proveedores.flatMap((provider) =>
-    paginar(noticias.filter((noticia) => noticia.data.provider === provider)).map((pagina) => ({
+  return proveedores.flatMap((provider) => {
+    const propias = noticias.filter((noticia) => noticia.data.provider === provider);
+    return paginar(propias).map((pagina) => ({
       params: { provider, page: pagina.numero === 1 ? undefined : `pagina/${pagina.numero}` },
-      props: { pagina, provider },
-    })),
-  );
+      props: { pagina, provider, total: propias.length },
+    }));
+  });
 }) satisfies GetStaticPaths;
 
 interface Props {
   pagina: Pagina;
   provider: string;
+  total: number;
 }
 
-const { pagina, provider } = Astro.props;
+const { pagina, provider, total } = Astro.props;
 const nombre = nombreProveedor(provider);
-const titulo = pagina.numero === 1 ? `Noticias de ${nombre}` : `Noticias de ${nombre}, página ${pagina.numero}`;
+const titulo =
+  pagina.numero === 1 ? `Noticias de ${nombre}` : `Noticias de ${nombre}, página ${pagina.numero}`;
 ---
 
 <Base
   title={titulo}
   description={`Los anuncios oficiales de ${nombre}, resumidos en español y con el enlace a la fuente.`}
-  current="proveedor"
+  current={provider === "aws" ? "aws" : "explorar"}
 >
-  <div class="portada portada-breve">
-    <h1>Noticias de {nombre}</h1>
-  </div>
-  <Listado pagina={pagina} base={`/proveedor/${provider}/`} />
+  <Feed pagina={pagina} base={`/proveedor/${provider}/`} proveedor={provider}>
+    <div class="encabezado">
+      <h1>Noticias de {nombre}</h1>
+      <p class="mono">
+        {total} {total === 1 ? "noticia" : "noticias"}{pagina.total > 1 && `, página ${pagina.numero} de ${pagina.total}`}
+      </p>
+    </div>
+  </Feed>
 </Base>

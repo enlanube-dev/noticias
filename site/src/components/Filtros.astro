@@ -1,0 +1,60 @@
+---
+import type { Conteo, Proveedor } from "../lib/noticias";
+import type { ClaveTema, Tema } from "../lib/temas";
+import IconoTema from "./IconoTema.astro";
+
+interface Props {
+  temas: Conteo<Tema>[];
+  proveedores: Conteo<Proveedor>[];
+  tema?: ClaveTema | undefined;
+  proveedor?: string | undefined;
+}
+
+const { temas, proveedores, tema, proveedor } = Astro.props;
+const todas = tema === undefined && proveedor === undefined;
+const actual = (activo: boolean) => (activo ? "page" : undefined);
+---
+
+<div class="filtros">
+  <nav class="filtros-grupo" aria-label="Temas">
+    <ul class="chips">
+      <li><a class="chip" href="/" aria-current={actual(todas)}>Todas</a></li>
+      {
+        temas.map(({ item, total }) => (
+          <li>
+            <a
+              class="chip"
+              href={`/tema/${item.clave}/`}
+              aria-current={actual(item.clave === tema)}
+              style={`--c: ${item.color}`}
+            >
+              <IconoTema clave={item.clave} />
+              {item.corto}
+              <span class="oculto">({total} noticias)</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <nav class="filtros-grupo filtros-proveedores" aria-label="Proveedores">
+    <ul class="chips">
+      {
+        proveedores.map(({ item, total }) => (
+          <li>
+            <a
+              class="chip"
+              href={`/proveedor/${item.clave}/`}
+              aria-current={actual(item.clave === proveedor)}
+              style={`--c: ${item.color}`}
+            >
+              <span class="punto" aria-hidden="true" />
+              {item.nombre}
+              <span class="oculto">({total} noticias)</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</div>

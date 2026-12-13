@@ -1,0 +1,28 @@
+---
+import { conteoProveedores, conteoTemas, type Pagina, todasLasNoticias } from "../lib/noticias";
+import type { ClaveTema } from "../lib/temas";
+import Filtros from "./Filtros.astro";
+import Lateral from "./Lateral.astro";
+import Listado from "./Listado.astro";
+
+interface Props {
+  pagina: Pagina;
+  base: string;
+  tema?: ClaveTema | undefined;
+  proveedor?: string | undefined;
+}
+
+const { pagina, base, tema, proveedor } = Astro.props;
+const noticias = await todasLasNoticias();
+const temas = conteoTemas(noticias);
+const proveedores = conteoProveedores(noticias);
+---
+
+<div class="disposicion contenedor">
+  <div class="feed">
+    <slot />
+    <Filtros temas={temas} proveedores={proveedores} tema={tema} proveedor={proveedor} />
+    <Listado pagina={pagina} base={base} />
+  </div>
+  <Lateral temas={temas} proveedores={proveedores} />
+</div>

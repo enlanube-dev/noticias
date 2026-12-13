@@ -1,0 +1,23 @@
+---
+import type { Estado } from "../lib/temas";
+
+interface Props {
+  estado: Estado;
+}
+
+const { estado } = Astro.props;
+---
+
+{
+  estado === "ga" ? (
+    <span class="insignia insignia-estado insignia-ga">
+      <abbr title="General Availability" lang="en">GA</abbr>
+      <span class="insignia-estado-texto">Disponibilidad general</span>
+    </span>
+  ) : (
+    <span class="insignia insignia-estado insignia-preview">
+      <span lang="en">Preview</span>
+      <span class="insignia-estado-texto">Vista previa</span>
+    </span>
+  )
+}

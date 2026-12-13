@@ -1,4 +1,5 @@
 import { type CollectionEntry, getCollection } from "astro:content";
+import { clasificar, type Estado, estado, TEMAS, type Tema } from "./temas";
 
 export type Noticia = CollectionEntry<"noticias">;
 
@@ -14,13 +15,25 @@ export interface Pagina {
   noticias: Noticia[];
 }
 
+export interface Proveedor {
+  clave: string;
+  nombre: string;
+  color: string;
+}
+
+export interface Conteo<T> {
+  item: T;
+  total: number;
+}
+
 export const POR_PAGINA = 20;
 const ZONA = "UTC";
-const PROVEEDORES: Record<string, string> = {
-  aws: "AWS",
-  azure: "Azure",
-  gcp: "Google Cloud",
+const PROVEEDORES: Record<string, Omit<Proveedor, "clave">> = {
+  aws: { nombre: "AWS", color: "#FF9900" },
+  azure: { nombre: "Azure", color: "#0078D4" },
+  gcp: { nombre: "Google Cloud", color: "#4285F4" },
 };
+const COLOR_NEUTRO = "#94A3B8";
 
 const formatoDia = new Intl.DateTimeFormat("es", { timeZone: ZONA, day: "numeric" });
 const formatoMes = new Intl.DateTimeFormat("es", { timeZone: ZONA, month: "short" });
@@ -32,10 +45,67 @@ const formatoCompleto = new Intl.DateTimeFormat("es", {
   month: "long",
   year: "numeric",
 });
+const formatoHora = new Intl.DateTimeFormat("es", {
+  timeZone: ZONA,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const formatoCorto = new Intl.DateTimeFormat("es", {
+  timeZone: ZONA,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 const FIN_DE_ORACION = /(?<!\b\p{Lu})[.!?](?=\s)/gu;
 
-export function nombreProveedor(id: string): string {
-  return PROVEEDORES[id] ?? id.toUpperCase();
+export function proveedor(clave: string): Proveedor {
+  const conocido = PROVEEDORES[clave];
+  return { clave, nombre: conocido?.nombre ?? clave.toUpperCase(), color: conocido?.color ?? COLOR_NEUTRO };
+}
+
+export function nombreProveedor(clave: string): string {
+  return proveedor(clave).nombre;
+}
+
+export function temaDe(noticia: Noticia): Tema | undefined {
+  return clasificar(noticia.data);
+}
+
+export function estadoDe(noticia: Noticia): Estado | undefined {
+  return estado(noticia.data);
+}
+
+export function conteoProveedores(noticias: Noticia[]): Conteo<Proveedor>[] {
+  const totales = new Map<string, number>();
+  for (const noticia of noticias) {
+    totales.set(noticia.data.provider, (totales.get(noticia.data.provider) ?? 0) + 1);
+  }
+  return [...totales]
+    .map(([clave, total]) => ({ item: proveedor(clave), total }))
+    .sort((a, b) => b.total - a.total || a.item.nombre.localeCompare(b.item.nombre));
+}
+
+export function conteoTemas(noticias: Noticia[]): Conteo<Tema>[] {
+  const totales = new Map<Tema, number>();
+  for (const noticia of noticias) {
+    const tema = temaDe(noticia);
+    if (tema) {
+      totales.set(tema, (totales.get(tema) ?? 0) + 1);
+    }
+  }
+  return TEMAS.filter((tema) => totales.has(tema)).map((tema) => ({
+    item: tema,
+    total: totales.get(tema) ?? 0,
+  }));
+}
+
+export function hora(fecha: Date): string {
+  return `${formatoHora.format(fecha)} UTC`;
+}
+
+export function fechaCorta(fecha: Date): string {
+  return formatoCorto.format(fecha).replaceAll(".", "");
 }
 
 export async function todasLasNoticias(): Promise<Noticia[]> {

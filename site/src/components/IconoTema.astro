@@ -1,0 +1,32 @@
+---
+import Brain from "@lucide/astro/icons/brain";
+import Cpu from "@lucide/astro/icons/cpu";
+import Database from "@lucide/astro/icons/database";
+import GitBranch from "@lucide/astro/icons/git-branch";
+import HardDrive from "@lucide/astro/icons/hard-drive";
+import Network from "@lucide/astro/icons/network";
+import Shield from "@lucide/astro/icons/shield";
+import Zap from "@lucide/astro/icons/zap";
+import type { ClaveTema } from "../lib/temas";
+
+interface Props {
+  clave: ClaveTema;
+  size?: number;
+}
+
+const ICONOS = {
+  "ai-ml": Brain,
+  databases: Database,
+  storage: HardDrive,
+  networking: Network,
+  security: Shield,
+  serverless: Zap,
+  compute: Cpu,
+  devops: GitBranch,
+} as const;
+
+const { clave, size = 16 } = Astro.props;
+const Icono = ICONOS[clave];
+---
+
+<Icono size={size} stroke-width={1.75} class="icono" />

@@ -1,0 +1,72 @@
+---
+import ArrowRight from "@lucide/astro/icons/arrow-right";
+import ChevronRight from "@lucide/astro/icons/chevron-right";
+import Rss from "@lucide/astro/icons/rss";
+import type { Conteo, Proveedor } from "../lib/noticias";
+import type { Tema } from "../lib/temas";
+import IconoTema from "./IconoTema.astro";
+
+interface Props {
+  temas: Conteo<Tema>[];
+  proveedores: Conteo<Proveedor>[];
+}
+
+const { temas, proveedores } = Astro.props;
+const [unico] = proveedores.length === 1 ? proveedores : [];
+const noticias = (total: number) => (total === 1 ? "1 noticia" : `${total} noticias`);
+---
+
+<aside class="lateral" aria-label="Explorar">
+  <section class="bloque" aria-labelledby="lateral-ecosistema">
+    <h2 id="lateral-ecosistema">Ecosistema cloud</h2>
+    <ul class="lista-enlaces">
+      {
+        proveedores.map(({ item, total }) => (
+          <li>
+            <a href={`/proveedor/${item.clave}/`} style={`--c: ${item.color}`}>
+              <span class="punto" aria-hidden="true" />
+              <span class="lista-nombre">{item.nombre}</span>
+              <span class="lista-total mono">{noticias(total)}</span>
+              <ChevronRight size={16} class="lista-flecha" />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    {unico && <p class="bloque-nota">Por ahora todas las fuentes son de {unico.item.nombre}.</p>}
+  </section>
+
+  {
+    temas.length > 0 && (
+      <section class="bloque" aria-labelledby="lateral-temas">
+        <h2 id="lateral-temas">Temas</h2>
+        <ul class="lista-enlaces">
+          {temas.map(({ item, total }) => (
+            <li>
+              <a href={`/tema/${item.clave}/`} style={`--c: ${item.color}`}>
+                <span class="lista-icono">
+                  <IconoTema clave={item.clave} />
+                </span>
+                <span class="lista-nombre">{item.nombre}</span>
+                <span class="lista-total mono">{total}</span>
+                <ChevronRight size={16} class="lista-flecha" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="bloque" aria-labelledby="lateral-rss">
+    <h2 id="lateral-rss">Suscríbete</h2>
+    <p class="bloque-texto">
+      Recibe cada resumen en tu lector de feeds apenas se publica, con el enlace a la fuente oficial.
+    </p>
+    <a class="boton" href="/rss.xml">
+      <Rss size={16} />
+      Seguir por RSS
+      <ArrowRight size={16} />
+    </a>
+  </section>
+</aside>

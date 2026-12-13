@@ -1,12 +1,19 @@
 ---
+import ArrowLeft from "@lucide/astro/icons/arrow-left";
+import ExternalLink from "@lucide/astro/icons/external-link";
 import type { GetStaticPaths } from "astro";
-import Riel from "../../components/Riel.astro";
+import InsigniaEstado from "../../components/InsigniaEstado.astro";
+import InsigniaProveedor from "../../components/InsigniaProveedor.astro";
+import InsigniaTema from "../../components/InsigniaTema.astro";
 import Base from "../../layouts/Base.astro";
 import {
+  estadoDe,
   extracto,
+  hora,
   type Noticia,
-  nombreProveedor,
   partesFecha,
+  proveedor,
+  temaDe,
   todasLasNoticias,
 } from "../../lib/noticias";
 
@@ -22,7 +29,10 @@ interface Props {
 const { noticia } = Astro.props;
 const datos = noticia.data;
 const fecha = partesFecha(datos.published_at);
-const proveedor = nombreProveedor(datos.provider);
+const origen = proveedor(datos.provider);
+const tema = temaDe(noticia);
+const estado = estadoDe(noticia);
+const publicado = `${fecha.completa}, ${hora(datos.published_at)}`;
 ---
 
 <Base
@@ -31,12 +41,20 @@ const proveedor = nombreProveedor(datos.provider);
   type="article"
   publishedAt={datos.published_at}
 >
-  <div class="articulo">
-    <Riel fecha={datos.published_at} nivel="p" />
-    <article data-pagefind-body>
+  <div class="disposicion lectura contenedor">
+    <article class="articulo" data-pagefind-body>
+      <a class="volver" href="/" data-pagefind-ignore><ArrowLeft size={16} />Portada</a>
+      <div class="tarjeta-clasificacion articulo-insignias" data-pagefind-ignore>
+        <InsigniaProveedor proveedor={origen} />
+        {tema && <InsigniaTema tema={tema} />}
+        {estado && <InsigniaEstado estado={estado} />}
+      </div>
       <h1 data-pagefind-meta="title">{datos.title}</h1>
       <p class="articulo-original">
         Título original: <cite lang="en">{datos.title_en}</cite>
+      </p>
+      <p class="articulo-fecha mono" data-pagefind-ignore>
+        <time datetime={datos.published_at.toISOString()}>{publicado}</time>
       </p>
       <p class="articulo-resumen">{datos.summary}</p>
 
@@ -53,49 +71,10 @@ const proveedor = nombreProveedor(datos.provider);
         )
       }
 
-      <dl class="ficha">
-        {
-          datos.services.length > 0 && (
-            <div>
-              <dt>Servicios</dt>
-              <dd>
-                <ul class="en-linea" lang="en">
-                  {datos.services.map((servicio) => (
-                    <li>{servicio}</li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )
-        }
-        {
-          datos.regions.length > 0 && (
-            <div>
-              <dt>Regiones</dt>
-              <dd>
-                <ul class="regiones" lang="en">
-                  {datos.regions.map((region) => (
-                    <li>
-                      {region.name} <span class="region-codigo">{region.code}</span>
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )
-        }
-        <div>
-          <dt>Fuente</dt>
-          <dd>{datos.source_name}, {proveedor}</dd>
-        </div>
-        <div>
-          <dt>Publicado</dt>
-          <dd><time datetime={datos.published_at.toISOString()}>{fecha.completa}</time></dd>
-        </div>
-      </dl>
-
       <p class="articulo-fuente" data-pagefind-ignore>
-        <a href={datos.url} hreflang="en" rel="external">Leer el anuncio original en inglés</a>
+        <a class="boton" href={datos.url} hreflang="en" rel="external">
+          Leer el anuncio original en inglés <ExternalLink size={16} />
+        </a>
       </p>
 
       <aside class="aviso" data-pagefind-ignore>
@@ -106,5 +85,68 @@ const proveedor = nombreProveedor(datos.provider);
         </p>
       </aside>
     </article>
+
+    <aside class="ficha" aria-labelledby="ficha-titulo" data-pagefind-ignore>
+      <section class="bloque">
+        <h2 id="ficha-titulo">Ficha</h2>
+        <dl>
+          {
+            datos.services.length > 0 && (
+              <div>
+                <dt>Servicios</dt>
+                <dd>
+                  <ul class="etiquetas" lang="en">
+                    {datos.services.map((servicio) => (
+                      <li>{servicio}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )
+          }
+          {
+            datos.regions.length > 0 && (
+              <div>
+                <dt>Regiones</dt>
+                <dd>
+                  <ul class="regiones" lang="en">
+                    {datos.regions.map((region) => (
+                      <li>
+                        <span>{region.name}</span>
+                        <span class="mono codigo">{region.code}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )
+          }
+          <div>
+            <dt>Fuente</dt>
+            <dd>
+              <a href={datos.url} hreflang="en" rel="external">{datos.source_name}</a>
+            </dd>
+          </div>
+          <div>
+            <dt>Proveedor</dt>
+            <dd><a href={`/proveedor/${origen.clave}/`}>{origen.nombre}</a></dd>
+          </div>
+          {
+            tema && (
+              <div>
+                <dt>Tema</dt>
+                <dd>
+                  <a href={`/tema/${tema.clave}/`}>{tema.nombre}</a>
+                </dd>
+              </div>
+            )
+          }
+          <div>
+            <dt>Publicado</dt>
+            <dd class="mono">{fecha.iso} {hora(datos.published_at)}</dd>
+          </div>
+        </dl>
+      </section>
+    </aside>
   </div>
 </Base>

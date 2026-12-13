@@ -1,6 +1,6 @@
 ---
-import { agruparPorDia, enlace, extracto, type Pagina, urlPagina } from "../lib/noticias";
-import Riel from "./Riel.astro";
+import { agruparPorDia, type Pagina, partesFecha, urlPagina } from "../lib/noticias";
+import Tarjeta from "./Tarjeta.astro";
 
 interface Props {
   pagina: Pagina;
@@ -8,44 +8,59 @@ interface Props {
 }
 
 const { pagina, base } = Astro.props;
-const dias = agruparPorDia(pagina.noticias);
+const dias = agruparPorDia(pagina.noticias).map((dia) => ({ ...dia, partes: partesFecha(dia.fecha) }));
 const anterior = pagina.numero > 1 ? urlPagina(base, pagina.numero - 1) : undefined;
 const siguiente = pagina.numero < pagina.total ? urlPagina(base, pagina.numero + 1) : undefined;
 ---
 
 {
   dias.length === 0 ? (
-    <p class="vacio">Todavía no hay noticias publicadas. La primera ingesta corre cada hora.</p>
+    <p class="vacio">Todavía no hay noticias publicadas aquí. La ingesta revisa las fuentes cada hora.</p>
   ) : (
-    dias.map((dia) => (
-      <section class="dia" aria-labelledby={`dia-${dia.clave}`}>
-        <Riel fecha={dia.fecha} id={`dia-${dia.clave}`} />
-        <ol class="noticias">
-          {dia.noticias.map((noticia) => (
-            <li>
-              <article class="noticia">
-                <h3>
-                  <a href={enlace(noticia)}>{noticia.data.title}</a>
-                </h3>
-                <p class="noticia-extracto">{extracto(noticia.data.summary)}</p>
-                <p class="noticia-fuente">{noticia.data.source_name}</p>
-              </article>
-            </li>
-          ))}
-        </ol>
-      </section>
-    ))
+    <div class="linea-tiempo">
+      {dias.map((dia) => (
+        <section class="dia" aria-labelledby={`dia-${dia.clave}`}>
+          <h2 class="dia-fecha" id={`dia-${dia.clave}`}>
+            <time datetime={dia.partes.iso}>
+              <span class="dia-numero" aria-hidden="true">{dia.partes.numero}</span>
+              <span class="dia-mes" aria-hidden="true">{dia.partes.mes}</span>
+              <span class="dia-semana" aria-hidden="true">{dia.partes.semana}</span>
+              <span class="oculto">{dia.partes.completa}</span>
+            </time>
+          </h2>
+          <ol class="dia-noticias">
+            {dia.noticias.map((noticia) => (
+              <li>
+                <Tarjeta noticia={noticia} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
   )
 }
 
 {
   pagina.total > 1 && (
     <nav class="paginas" aria-label="Páginas">
-      {anterior ? <a href={anterior} rel="prev">Más recientes</a> : <span />}
-      <p>
+      {anterior ? (
+        <a class="chip" href={anterior} rel="prev">
+          Más recientes
+        </a>
+      ) : (
+        <span />
+      )}
+      <p class="mono">
         Página {pagina.numero} de {pagina.total}
       </p>
-      {siguiente ? <a href={siguiente} rel="next">Anteriores</a> : <span />}
+      {siguiente ? (
+        <a class="chip" href={siguiente} rel="next">
+          Anteriores
+        </a>
+      ) : (
+        <span />
+      )}
     </nav>
   )
 }

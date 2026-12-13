@@ -1,0 +1,29 @@
+---
+import { fechaCorta, hora } from "../lib/noticias";
+
+interface Props {
+  ultima?: Date | undefined;
+}
+
+const { ultima } = Astro.props;
+---
+
+<div class="hero">
+  <h1>Mantente al día con la nube.</h1>
+  <p class="hero-sub">Las novedades oficiales del ecosistema cloud, en español.</p>
+  <ul class="hero-meta">
+    <li class="hero-estado"><span class="estado-punto" aria-hidden="true"></span>Actualización cada hora</li>
+    <li>Fuentes oficiales</li>
+    <li>Resúmenes con IA</li>
+    {
+      ultima && (
+        <li>
+          Última noticia:{" "}
+          <time class="mono" datetime={ultima.toISOString()}>
+            {fechaCorta(ultima)}, {hora(ultima)}
+          </time>
+        </li>
+      )
+    }
+  </ul>
+</div>
