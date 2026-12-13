@@ -187,6 +187,7 @@ sequenceDiagram
 - Si el modelo rechaza la solicitud o devuelve una respuesta inválida, la noticia queda en `NEEDS_REVIEW`. Los errores de infraestructura (throttling, red) sí se reintentan.
 - Lee el stream en lotes de 5, desde el registro más antiguo disponible (`TRIM_HORIZON`). Ante un error corta el lote y reporta solo ese registro; Lambda reintenta 3 veces con bisect y, al agotarse, manda el registro a la DLQ de SQS, que dispara una alarma.
 - **Barrido de pendientes:** una vez al día la misma Lambda recibe `{"action": "sweep"}` y resume lo que siga `PENDING` hace más de 1 hora (hasta 50 por ejecución). Cubre lo que el stream no alcanzó a procesar, que solo guarda 24 horas.
+- **Revalidación:** `{"action": "recheck"}` vuelve a pasar la verificación sobre las noticias en `NEEDS_REVIEW` que tienen resumen guardado, sin llamar al modelo. Las que ahora pasan se publican; sirve después de corregir un falso positivo en `fidelity.py`.
 - **Interruptor `summarize_enabled`** (por defecto `true`): activa el stream y el barrido. Si se apaga, la ingesta sigue guardando noticias en `PENDING` y el barrido las procesa al volver a encenderlo.
 
 ### Datos (DynamoDB `noticias`, on-demand)
@@ -210,9 +211,9 @@ sequenceDiagram
 - Se publica en S3 privado detrás de CloudFront con OAC.
 
 ### Fidelidad: "no inventar"
-1. **Prompt versionado** (`prompts/v2.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
+1. **Prompt versionado** (`prompts/v3.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
 2. **Salida estructurada** con un esquema JSON.
-3. **Verificación determinista** (`fidelity.py`): todo código de región, número o porcentaje y nombre de servicio "Amazon/AWS X" que aparezca en la salida tiene que estar en la fuente, igual que cada entrada de `servicios` y `regiones`. Los números se comparan sin separadores (`99,95` = `99.95`) y aceptan su forma en palabras (`three` = `3`). Si algo no está, la noticia queda en `NEEDS_REVIEW` con el detalle en `fidelity_issues` y no se publica.
+3. **Verificación determinista** (`fidelity.py`): todo código de región, número o porcentaje y nombre de servicio "Amazon/AWS X" que aparezca en la salida tiene que estar en la fuente, igual que cada entrada de `servicios` y `regiones`. Los números se comparan sin separadores (`99,95` = `99.95`) y aceptan su forma en palabras (`three` = `3`). Un código de región también vale si la fuente trae su nombre oficial, como lo publica `botocore` (`ap-northeast-1` = "Asia Pacific (Tokyo)"), incluso agrupado por zona ("US East (N. Virginia, Ohio)") y sin importar los acentos ("São Paulo" = "Sao Paulo"). Antes de verificar, la lista `regiones` se normaliza a códigos: si el modelo devuelve nombres, se convierten con la misma tabla, y lo que no es una región concreta ("AWS GovCloud (US)") se descarta. Si algo no está, la noticia queda en `NEEDS_REVIEW` con el detalle en `fidelity_issues` y no se publica.
 4. **Trazabilidad**: cada noticia registra `model_id` y `prompt_version`.
 
 ### Extensibilidad
@@ -297,7 +298,12 @@ assets/      imágenes del README (capturas, diagrama exportado)
    ```sh
    aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "sweep", "min_age_minutes": 0}' respuesta.json
    ```
-7. Las fases siguientes se documentan a medida que se implementan.
+7. **Revalidar después de cambiar la verificación:** tras desplegar un cambio en `fidelity.py`, las noticias que quedaron en revisión por falsos positivos se publican sin volver a pagar el modelo:
+
+   ```sh
+   aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "recheck"}' respuesta.json
+   ```
+8. Las fases siguientes se documentan a medida que se implementan.
 
 ### Desarrollo del pipeline
 Requiere [uv](https://docs.astral.sh/uv/) 0.13.15 o superior; uv instala Python 3.15 si no está.

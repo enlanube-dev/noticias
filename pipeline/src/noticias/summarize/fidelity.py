@@ -2,16 +2,11 @@ import re
 from collections.abc import Iterable
 
 from noticias.models import Item, Summary
+from noticias.regions import REGION, code_in_text, normalize
 
-REGION = re.compile(
-    r"\b[a-z]{2}(?:-gov|-iso[a-z]?)?"
-    r"-(?:north|south|east|west|central|northeast|southeast|northwest|southwest)-\d{1,2}\b"
-)
 OUTPUT_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
 SOURCE_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 SERVICE = re.compile(r"\b(?:Amazon|AWS)(?:[ \t]+[A-Z0-9][\w\-]*)+")
-DASHES = re.compile(r"[\u2010-\u2015\u2212]")
-SPACES = re.compile(r"\s+")
 NUMBER_WORDS = {
     "zero": "0",
     "one": "1",
@@ -39,10 +34,6 @@ NUMBER_WORDS = {
 }
 WORD = re.compile(r"[a-z]+")
 BRANDS = ("amazon ", "aws ")
-
-
-def normalize(text: str) -> str:
-    return SPACES.sub(" ", DASHES.sub("-", text.replace("\u00a0", " "))).casefold().strip()
 
 
 def _digits(token: str) -> str:
@@ -91,7 +82,11 @@ def check(summary: Summary, item: Item) -> list[str]:
     lowered = normalize(output)
 
     regions = _unique(REGION.findall(lowered))
-    issues += [f"región que no está en la fuente: {code}" for code in regions if code not in source]
+    issues += [
+        f"región que no está en la fuente: {code}"
+        for code in regions
+        if not code_in_text(code, source)
+    ]
 
     without_regions = REGION.sub(" ", lowered)
     numbers = _source_numbers(source)
@@ -115,7 +110,7 @@ def check(summary: Summary, item: Item) -> list[str]:
     issues += [
         f"región listada que no está en la fuente: {code}"
         for code in summary.regions
-        if normalize(code) not in source
+        if not code_in_text(code, source)
     ]
     if not summary.key_points:
         issues.append("el resumen no tiene puntos clave")

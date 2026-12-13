@@ -8,7 +8,7 @@ from typing import Any
 import boto3
 from boto3.dynamodb.types import TypeDeserializer
 
-from noticias.models import Item, Status
+from noticias.models import Item, Status, Summary
 from noticias.repo import KIND_NEWS, NewsRepository
 from noticias.summarize import fidelity
 from noticias.summarize.llm import (
@@ -23,6 +23,7 @@ LOGGER = logging.getLogger(__name__)
 LOGGER.setLevel(logging.INFO)
 DESERIALIZER = TypeDeserializer()
 SWEEP_ACTION = "sweep"
+RECHECK_ACTION = "recheck"
 DEFAULT_SWEEP_LIMIT = 50
 MAX_SWEEP_LIMIT = 150
 DEFAULT_SWEEP_MIN_AGE = timedelta(hours=1)
@@ -52,6 +53,20 @@ def item_from_record(record: dict[str, Any]) -> Item:
         source_text=record["source_text"],
         categories=tuple(record.get("categories") or ()),
     )
+
+
+def summary_from_record(record: dict[str, Any]) -> Summary:
+    return Summary(
+        title_es=record["title_es"],
+        summary_es=record["summary_es"],
+        key_points=tuple(record.get("key_points") or ()),
+        services=tuple(record.get("services") or ()),
+        regions=tuple(record.get("regions") or ()),
+    )
+
+
+def _bounded(limit: int) -> int:
+    return min(max(limit, 1), MAX_SWEEP_LIMIT)
 
 
 def is_pending_news(record: dict[str, Any]) -> bool:
@@ -121,7 +136,7 @@ def sweep(
     min_age: timedelta = DEFAULT_SWEEP_MIN_AGE,
     now: Clock = _utc_now,
 ) -> dict[str, int]:
-    pending = repo.list_pending(now() - min_age, min(max(limit, 1), MAX_SWEEP_LIMIT))
+    pending = repo.list_pending(now() - min_age, _bounded(limit))
     counts = {"pending": len(pending), "published": 0, "needs_review": 0, "skipped": 0, "failed": 0}
     for record in pending:
         try:
@@ -135,6 +150,33 @@ def sweep(
     LOGGER.info("barrido de pendientes", extra={"counts": counts})
     if counts["failed"]:
         raise SweepError(f"fallaron {counts['failed']} de {counts['pending']} pendientes")
+    return counts
+
+
+def recheck(
+    repo: NewsRepository,
+    *,
+    limit: int = DEFAULT_SWEEP_LIMIT,
+    now: Clock = _utc_now,
+) -> dict[str, int]:
+    flagged = repo.list_needs_review(_bounded(limit))
+    counts = {"needs_review": len(flagged), "published": 0, "unchanged": 0, "skipped": 0}
+    for record in flagged:
+        issues = fidelity.check(summary_from_record(record), item_from_record(record))
+        status = Status.NEEDS_REVIEW if issues else Status.PUBLISHED
+        saved = repo.save_recheck(record["id"], status=status, issues=issues, now=now())
+        if not saved:
+            counts["skipped"] += 1
+        elif status is Status.PUBLISHED:
+            counts["published"] += 1
+        else:
+            counts["unchanged"] += 1
+        LOGGER.info(
+            "revalidación %s",
+            record["id"],
+            extra={"status": status.value, "issues": issues, "saved": saved},
+        )
+    LOGGER.info("revalidación de pendientes de revisión", extra={"counts": counts})
     return counts
 
 
@@ -168,6 +210,8 @@ def _summarizer() -> Summarizer:
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     repo = _repo(os.environ["TABLE_NAME"])
+    if event.get("action") == RECHECK_ACTION:
+        return recheck(repo, limit=int(event.get("limit", DEFAULT_SWEEP_LIMIT)))
     summarizer = _summarizer()
     if event.get("action") == SWEEP_ACTION:
         return sweep(

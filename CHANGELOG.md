@@ -2,6 +2,16 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: ajustes tras la primera ejecución en producción
+
+### Agregado
+- **Revalidación** en `noticias-summarize` (`{"action": "recheck"}`): vuelve a pasar la verificación de fidelidad sobre las noticias en `NEEDS_REVIEW` con resumen guardado, sin llamar al modelo ni leer la API key.
+- **Prompt `v3`:** `servicios` solo lleva productos del proveedor cloud copiados letra por letra (sin hardware de terceros, planes, APIs ni nombres armados); `regiones` lleva los códigos de las regiones que la fuente nombra por código o por nombre; los nombres de región van en inglés.
+
+### Corregido
+- **Falsos positivos de regiones.** La primera ingesta en producción dejó 46 noticias publicadas y 10 en revisión. En 7 de ellas el modelo había convertido bien los nombres de región de la fuente ("Asia Pacific (Tokyo)", "US East (N. Virginia, Ohio)") a códigos, pero la verificación solo buscaba el código literal. Ahora acepta el nombre oficial que publica `botocore`, también agrupado por zona. Las otras 3 eran nombres armados por el modelo y siguen en revisión.
+- **`regiones` siempre como códigos.** Con el prompt `v3` el modelo a veces devuelve nombres ("South America (São Paulo)") en lugar de códigos. El módulo `regions.py` los convierte de forma determinista, incluidos los nombres agrupados y sin importar los acentos, y descarta lo que no es una región concreta. Evaluación con `v3`: 15 de 15 publicables y nombres de región en inglés.
+
 ## [Sin publicar]: fase 2, infraestructura del pipeline
 
 ### Agregado

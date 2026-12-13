@@ -6,8 +6,9 @@ from typing import Any, Protocol
 from anthropic import Anthropic, AnthropicBedrockMantle
 
 from noticias.models import Item, Summary
+from noticias.regions import to_codes
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 OPENROUTER = "openrouter"
 BEDROCK = "bedrock"
 PROVIDERS = (OPENROUTER, BEDROCK)
@@ -96,7 +97,7 @@ def parse_summary(raw: str) -> Summary:
         summary_es=_text(data.get("resumen"), "resumen"),
         key_points=_texts(data.get("puntos_clave"), "puntos_clave"),
         services=_texts(data.get("servicios"), "servicios"),
-        regions=_texts(data.get("regiones"), "regiones"),
+        regions=to_codes(_texts(data.get("regiones"), "regiones")),
     )
 
 
