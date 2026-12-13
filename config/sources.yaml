@@ -1,0 +1,10 @@
+sources:
+  - id: aws-whats-new
+    provider: aws
+    adapter: aws_whats_new
+    url: https://aws.amazon.com/about-aws/whats-new/recent/feed/
+
+  - id: aws-news-blog
+    provider: aws
+    adapter: rss
+    url: https://aws.amazon.com/blogs/aws/feed/

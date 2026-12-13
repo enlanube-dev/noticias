@@ -1,0 +1,106 @@
+import re
+from collections.abc import Iterable
+
+from noticias.models import Item, Summary
+
+REGION = re.compile(
+    r"\b[a-z]{2}(?:-gov|-iso[a-z]?)?"
+    r"-(?:north|south|east|west|central|northeast|southeast|northwest|southwest)-\d{1,2}\b"
+)
+OUTPUT_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
+SOURCE_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+SERVICE = re.compile(r"\b(?:Amazon|AWS)(?:[ \t]+[A-Z0-9][\w\-]*)+")
+DASHES = re.compile(r"[\u2010-\u2015\u2212]")
+SPACES = re.compile(r"\s+")
+NUMBER_WORDS = {
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "fifteen": "15",
+    "twenty": "20",
+    "thirty": "30",
+    "fifty": "50",
+    "hundred": "100",
+    "thousand": "1000",
+    "single": "1",
+    "double": "2",
+    "twice": "2",
+    "dozen": "12",
+}
+WORD = re.compile(r"[a-z]+")
+
+
+def normalize(text: str) -> str:
+    return SPACES.sub(" ", DASHES.sub("-", text.replace("\u00a0", " "))).casefold().strip()
+
+
+def _digits(token: str) -> str:
+    return token.replace(".", "").replace(",", "")
+
+
+def _source_numbers(source: str) -> set[str]:
+    numbers = {_digits(token) for token in SOURCE_NUMBER.findall(source)}
+    numbers |= {run for token in SOURCE_NUMBER.findall(source) for run in re.findall(r"\d+", token)}
+    numbers |= {NUMBER_WORDS[word] for word in WORD.findall(source) if word in NUMBER_WORDS}
+    return numbers
+
+
+def _service_present(name: str, source: str) -> bool:
+    words = name.split()
+    return any(normalize(" ".join(words[:size])) in source for size in range(len(words), 1, -1))
+
+
+def _texts(summary: Summary) -> list[str]:
+    return [summary.title_es, summary.summary_es, *summary.key_points]
+
+
+def _unique(values: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(values))
+
+
+def check(summary: Summary, item: Item) -> list[str]:
+    source = normalize(f"{item.title_en}\n{item.source_text}")
+    issues: list[str] = []
+    output = "\n".join(_texts(summary))
+    lowered = normalize(output)
+
+    regions = _unique(REGION.findall(lowered))
+    issues += [f"región que no está en la fuente: {code}" for code in regions if code not in source]
+
+    without_regions = REGION.sub(" ", lowered)
+    numbers = _source_numbers(source)
+    issues += [
+        f"cifra que no está en la fuente: {token}"
+        for token in _unique(OUTPUT_NUMBER.findall(without_regions))
+        if _digits(token) not in numbers
+    ]
+
+    issues += [
+        f"servicio que no está en la fuente: {name}"
+        for name in _unique(SERVICE.findall(output))
+        if not _service_present(name, source)
+    ]
+
+    issues += [
+        f"servicio listado que no está en la fuente: {name}"
+        for name in summary.services
+        if normalize(name) not in source
+    ]
+    issues += [
+        f"región listada que no está en la fuente: {code}"
+        for code in summary.regions
+        if normalize(code) not in source
+    ]
+    if not summary.key_points:
+        issues.append("el resumen no tiene puntos clave")
+    return issues
