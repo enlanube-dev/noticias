@@ -44,7 +44,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           working-directory: pipeline
           enable-cache: true
-          cache-dependency-glob: pipeline/uv.lock
+          cache-dependency-glob: uv.lock
 
       - name: sync
         run: uv sync --locked
