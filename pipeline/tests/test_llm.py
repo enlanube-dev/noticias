@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from noticias.models import Item
@@ -148,3 +150,18 @@ def test_prompt_v3_limits_lists_to_verifiable_names() -> None:
     assert '"Asia Pacific (Mumbai)", nunca "Asia Pacífico (Bombay)"' in prompt
     assert "No incluyas hardware de terceros" in prompt
     assert load_prompt("v2") != prompt
+
+
+def test_region_names_are_stored_as_codes() -> None:
+    summary = parse_summary(
+        json.dumps(
+            {
+                "titulo": "t",
+                "resumen": "r",
+                "puntos_clave": ["p"],
+                "servicios": [],
+                "regiones": ["US East (N. Virginia, Ohio)", "sa-east-1", "AWS GovCloud (US)"],
+            }
+        )
+    )
+    assert summary.regions == ("us-east-1", "us-east-2", "sa-east-1")

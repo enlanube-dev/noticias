@@ -1,21 +1,12 @@
 import re
 from collections.abc import Iterable
-from functools import cache
-
-from botocore.loaders import Loader
 
 from noticias.models import Item, Summary
+from noticias.regions import REGION, code_in_text, normalize
 
-REGION = re.compile(
-    r"\b[a-z]{2}(?:-gov|-iso[a-z]?)?"
-    r"-(?:north|south|east|west|central|northeast|southeast|northwest|southwest)-\d{1,2}\b"
-)
 OUTPUT_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
 SOURCE_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 SERVICE = re.compile(r"\b(?:Amazon|AWS)(?:[ \t]+[A-Z0-9][\w\-]*)+")
-DASHES = re.compile(r"[\u2010-\u2015\u2212]")
-SPACES = re.compile(r"\s+")
-LIST_SEPARATOR = re.compile(r",\s*(?:and\s+)?|\s+and\s+")
 NUMBER_WORDS = {
     "zero": "0",
     "one": "1",
@@ -43,10 +34,6 @@ NUMBER_WORDS = {
 }
 WORD = re.compile(r"[a-z]+")
 BRANDS = ("amazon ", "aws ")
-
-
-def normalize(text: str) -> str:
-    return SPACES.sub(" ", DASHES.sub("-", text.replace("\u00a0", " "))).casefold().strip()
 
 
 def _digits(token: str) -> str:
@@ -80,36 +67,6 @@ def _service_present(name: str, source: str) -> bool:
     return any(_name_present(" ".join(words[:size]), source) for size in range(len(words), 1, -1))
 
 
-@cache
-def region_names() -> dict[str, str]:
-    endpoints = Loader().load_data("endpoints")
-    return {
-        code: normalize(details["description"])
-        for partition in endpoints["partitions"]
-        for code, details in partition["regions"].items()
-        if details.get("description")
-    }
-
-
-def _region_present(code: str, source: str) -> bool:
-    normalized = normalize(code)
-    if normalized in source:
-        return True
-    name = region_names().get(normalized)
-    return name is not None and _region_name_present(name, source)
-
-
-def _region_name_present(name: str, source: str) -> bool:
-    if name in source:
-        return True
-    area, _, place = name.partition(" (")
-    place = place.removesuffix(")")
-    for group in re.finditer(rf"(?<![\w-]){re.escape(area)} \(([^()]*)\)", source):
-        if place in {part.strip() for part in LIST_SEPARATOR.split(group[1])}:
-            return True
-    return False
-
-
 def _texts(summary: Summary) -> list[str]:
     return [summary.title_es, summary.summary_es, *summary.key_points]
 
@@ -128,7 +85,7 @@ def check(summary: Summary, item: Item) -> list[str]:
     issues += [
         f"región que no está en la fuente: {code}"
         for code in regions
-        if not _region_present(code, source)
+        if not code_in_text(code, source)
     ]
 
     without_regions = REGION.sub(" ", lowered)
@@ -153,7 +110,7 @@ def check(summary: Summary, item: Item) -> list[str]:
     issues += [
         f"región listada que no está en la fuente: {code}"
         for code in summary.regions
-        if not _region_present(code, source)
+        if not code_in_text(code, source)
     ]
     if not summary.key_points:
         issues.append("el resumen no tiene puntos clave")
