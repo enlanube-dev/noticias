@@ -341,6 +341,14 @@ assets/      imágenes del README (capturas, diagrama exportado)
    ```sh
    read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
    ```
+
+   En Windows (PowerShell), solo para la sesión actual:
+
+   ```powershell
+   $t = Read-Host -AsSecureString "Token de Cloudflare"
+   $env:CLOUDFLARE_API_TOKEN = [Net.NetworkCredential]::new('', $t).Password
+   Remove-Variable t
+   ```
    Antes del primer apply conviene revisar que la zona no tenga otra regla en la fase `http_request_dynamic_redirect` ni registros CAA que excluyan a Amazon.
 9. **Publicación del sitio:** después del apply, con los outputs de `infra/envs/prod`:
    - secret `AWS_PUBLISH_ROLE_ARN` del repo, con `publish_role_arn`;
