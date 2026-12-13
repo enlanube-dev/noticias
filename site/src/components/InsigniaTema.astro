@@ -1,0 +1,13 @@
+---
+import type { Tema } from "../lib/temas";
+
+interface Props {
+  tema: Tema;
+}
+
+const { tema } = Astro.props;
+---
+
+<a class="insignia insignia-tema" href={`/tema/${tema.clave}/`} style={`--c: ${tema.color}`}>
+  {tema.nombre}
+</a>

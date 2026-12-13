@@ -222,8 +222,26 @@ sequenceDiagram
 ### Sitio
 - Astro genera HTML estático a partir de un JSON exportado de DynamoDB en tiempo de build. `pipeline/scripts/export_news.py` lee las noticias `PUBLISHED` desde el índice `by_date` y escribe `site/data/news.json` (ignorado por git). El texto original del feed no se exporta: el sitio solo publica el resumen y el enlace a la fuente.
 - **Direcciones estables:** cada noticia vive en `/noticias/aaaa/mm/<slug>/`, con el slug tomado de la URL de la fuente. Si dos noticias chocan, la más antigua conserva la dirección y la nueva suma un sufijo con su id, así que una dirección publicada no cambia.
-- **Páginas:** portada paginada (20 por página, agrupadas por día), una página por noticia, listado por proveedor (`/proveedor/aws/`), búsqueda (`/buscar/`, con la Component UI de Pagefind; indexa el resumen, los puntos clave, los servicios y las regiones, así que se puede buscar por código como `us-east-1`; es la única página con JavaScript), `/rss.xml` con las últimas 50, `sitemap-index.xml` y 404.
-- **Diseño:** la fecha es el elemento central. Cada día tiene un riel con el número grande que queda fijo mientras se recorren sus noticias. Schibsted Grotesk para títulos e interfaz y Literata para el texto, autohospedadas con la API de fuentes de Astro. Modo claro y oscuro según el sistema, con contraste AA en todas las combinaciones de texto.
+- **Páginas:**
+  - portada paginada (20 por página), con las noticias agrupadas por día en una línea de tiempo;
+  - una página por noticia;
+  - listado por proveedor (`/proveedor/aws/`) y por tema (`/tema/networking/`, solo para los temas que tienen noticias);
+  - búsqueda (`/buscar/`) con la Component UI de Pagefind. Indexa el resumen, los puntos clave, los servicios y las regiones, así que se puede buscar por código, por ejemplo `us-east-1`;
+  - `/rss.xml` con las últimas 50, `sitemap-index.xml` y una página 404.
+- **Temas y estado:** los datos no traen categoría, así que el sitio la calcula en el build (`site/src/lib/temas.ts`):
+  - busca nombres de servicios en el título original y, si no encuentra ninguno, en la lista de servicios, siguiendo un orden fijo de temas (AI / ML, bases de datos, storage, networking, seguridad, serverless, compute, DevOps);
+  - si nada coincide, la noticia queda sin tema; no se le asigna uno a la fuerza;
+  - el estado *Disponibilidad general* o *Preview* solo aparece cuando el título original lo dice explícitamente.
+- **Diseño "Cloud Editorial":**
+  - los tokens de color, tipografía, radios y transiciones viven como custom properties en `site/src/styles/global.css`;
+  - el tema oscuro es el predeterminado, y hay claro y "sistema" con `light-dark()`;
+  - tipografías autohospedadas con la API de fuentes de Astro: Geist (marca y titulares), Inter (texto) y JetBrains Mono (fechas, horas y códigos);
+  - íconos de Lucide (`@lucide/astro`), que se renderizan como SVG en el build y no agregan JavaScript;
+  - todo el texto cumple contraste AA en ambos temas; el `--text-secondary` claro es `#5E6E84` en lugar de `#64748B` para llegar a 4,5:1 sobre `--surface-hover`.
+- **JavaScript:**
+  - `public/tema.js` (unos 3 KB) aplica el tema guardado antes de pintar, sin parpadeo, maneja el botón de tema, el atajo Ctrl/⌘ + K hacia la búsqueda y el cierre del menú Explorar;
+  - es un archivo externo porque la CSP no admite scripts inline. Sin JavaScript, el sitio queda en tema oscuro, el menú Explorar funciona igual (es un `<details>`) y el botón de tema no aparece;
+  - Pagefind solo se carga en `/buscar/`.
 - Cada noticia muestra el título original, los puntos clave, servicios y regiones (nombre oficial y código), el enlace a la fuente y un aviso de que el resumen es automático, con el modelo y la versión del prompt.
 
 ### Hosting y DNS

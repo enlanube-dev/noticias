@@ -1,0 +1,11 @@
+---
+import type { Proveedor } from "../lib/noticias";
+
+interface Props {
+  proveedor: Proveedor;
+}
+
+const { proveedor } = Astro.props;
+---
+
+<span class="insignia insignia-proveedor" style={`--c: ${proveedor.color}`}>{proveedor.nombre}</span>

@@ -1,0 +1,114 @@
+---
+import ChevronDown from "@lucide/astro/icons/chevron-down";
+import Cloud from "@lucide/astro/icons/cloud";
+import Monitor from "@lucide/astro/icons/monitor";
+import Moon from "@lucide/astro/icons/moon";
+import Rss from "@lucide/astro/icons/rss";
+import Search from "@lucide/astro/icons/search";
+import Sun from "@lucide/astro/icons/sun";
+import { conteoProveedores, conteoTemas, todasLasNoticias } from "../lib/noticias";
+import IconoTema from "./IconoTema.astro";
+
+export type Seccion = "portada" | "aws" | "explorar" | "buscar";
+
+interface Props {
+  actual?: Seccion | undefined;
+}
+
+const { actual } = Astro.props;
+const noticias = await todasLasNoticias();
+const temas = conteoTemas(noticias);
+const proveedores = conteoProveedores(noticias);
+const marcar = (seccion: Seccion) => (actual === seccion ? "page" : undefined);
+---
+
+<header class="cabecera">
+  <div class="cabecera-interior contenedor">
+    <a class="marca" href="/">
+      <Cloud size={24} stroke-width={1.75} class="marca-logo" />
+      <span class="marca-nombre">enlanube</span>
+      <span class="marca-seccion"><span aria-hidden="true">/ </span>noticias</span>
+    </a>
+
+    <nav class="nav" aria-label="Principal">
+      <ul>
+        <li><a href="/" aria-current={marcar("portada")}>Portada</a></li>
+        <li><a href="/proveedor/aws/" aria-current={marcar("aws")}>AWS</a></li>
+        <li>
+          <details class="explorar" data-explorar>
+            <summary class:list={[{ activo: actual === "explorar" }]}>
+              Explorar <ChevronDown size={16} class="explorar-flecha" />
+            </summary>
+            <div class="menu">
+              {
+                temas.length > 0 && (
+                  <div class="menu-grupo">
+                    <p class="menu-titulo" id="menu-temas">Temas</p>
+                    <ul aria-labelledby="menu-temas">
+                      {temas.map(({ item, total }) => (
+                        <li>
+                          <a href={`/tema/${item.clave}/`} style={`--c: ${item.color}`}>
+                            <span class="lista-icono">
+                              <IconoTema clave={item.clave} />
+                            </span>
+                            {item.nombre}
+                            <span class="lista-total mono">{total}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              }
+              <div class="menu-grupo">
+                <p class="menu-titulo" id="menu-proveedores">Proveedores</p>
+                <ul aria-labelledby="menu-proveedores">
+                  {
+                    proveedores.map(({ item, total }) => (
+                      <li>
+                        <a href={`/proveedor/${item.clave}/`} style={`--c: ${item.color}`}>
+                          <span class="punto" aria-hidden="true" />
+                          {item.nombre}
+                          <span class="lista-total mono">{total}</span>
+                        </a>
+                      </li>
+                    ))
+                  }
+                </ul>
+                <p class="menu-titulo" id="menu-mas">Más</p>
+                <ul aria-labelledby="menu-mas">
+                  <li><a href="/buscar/"><Search size={16} />Buscar en todas</a></li>
+                  <li><a href="/rss.xml"><Rss size={16} />Seguir por RSS</a></li>
+                </ul>
+              </div>
+            </div>
+          </details>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="acciones">
+      <a
+        class="buscar"
+        href="/buscar/"
+        aria-current={marcar("buscar")}
+        aria-keyshortcuts="Control+K Meta+K"
+      >
+        <Search size={16} />
+        <span class="buscar-texto">Buscar</span>
+        <kbd class="atajo" data-atajo>Ctrl K</kbd>
+      </a>
+      <span class="separador" aria-hidden="true"></span>
+      <a class="accion" href="/rss.xml">
+        <Rss size={16} />
+        <span class="accion-texto">RSS</span>
+      </a>
+      <span class="separador solo-js" aria-hidden="true"></span>
+      <button type="button" class="accion boton-tema solo-js" data-tema-boton aria-label="Cambiar tema">
+        <Moon size={18} class="icono-oscuro" />
+        <Sun size={18} class="icono-claro" />
+        <Monitor size={18} class="icono-sistema" />
+      </button>
+    </div>
+  </div>
+</header>

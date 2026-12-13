@@ -2,6 +2,33 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: rediseño "Cloud Editorial"
+
+### Agregado
+- **Páginas por tema** (`/tema/<tema>/`, con paginación). El tema se calcula en el build a partir del título original y de los servicios.
+- **Insignias** de proveedor, tema y estado (*Disponibilidad general* o *Preview*, solo cuando el título original lo dice).
+- **Cabecera fija:**
+  - navegación Portada, AWS y Explorar (menú con temas y proveedores);
+  - buscador con atajo Ctrl/⌘ + K;
+  - acceso a RSS;
+  - selector de tema oscuro, claro o del sistema, que se guarda en `localStorage`.
+- **Columna lateral** con los proveedores, los temas con su contador y la suscripción por RSS. En pantallas chicas se oculta y su contenido queda en el menú Explorar.
+- **Filtros** por tema y por proveedor, con scroll horizontal en móvil.
+- **Dependencia** `@lucide/astro` 1.91.0 para los íconos. Renderiza SVG en el build, sin JavaScript en el cliente.
+
+### Cambiado
+- **Diseño:** tokens del brief en custom properties, con tema oscuro por defecto.
+- **Tipografías:** Geist, Inter y JetBrains Mono reemplazan a Schibsted Grotesk y Literata.
+- **Portada:** hero compacto y línea de tiempo por día con tarjetas. Cada tarjeta muestra la fuente con enlace al original, la región, la hora y "Leer noticia".
+- **Página de noticia:** la ficha (servicios, regiones, fuente, proveedor, tema y fecha) pasa a una columna lateral.
+- **Favicon:** ahora es el logo de nube de la marca.
+
+### Decisiones
+- **Sin logos de proveedores:** se usa un distintivo con el color de cada proveedor.
+- **Sin datos de relleno:** no se muestran proveedores, contadores ni tiempos de lectura que el pipeline no produce.
+- **Búsqueda en una página propia:** el atajo lleva a `/buscar/` en lugar de abrir el modal de Pagefind, que sumaría unos 180 KB de JavaScript a todas las páginas.
+- **`--text-secondary` claro `#5E6E84`** en lugar de `#64748B`, para cumplir AA (4,75:1) sobre `--surface-hover`.
+
 ## [Sin publicar]: correcciones de la auditoría de seguridad
 
 ### Seguridad

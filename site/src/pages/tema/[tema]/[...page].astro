@@ -1,0 +1,43 @@
+---
+import type { GetStaticPaths } from "astro";
+import Feed from "../../../components/Feed.astro";
+import IconoTema from "../../../components/IconoTema.astro";
+import Base from "../../../layouts/Base.astro";
+import { conteoTemas, type Pagina, paginar, temaDe, todasLasNoticias } from "../../../lib/noticias";
+import type { Tema } from "../../../lib/temas";
+
+export const getStaticPaths = (async () => {
+  const noticias = await todasLasNoticias();
+  return conteoTemas(noticias).flatMap(({ item: tema, total }) =>
+    paginar(noticias.filter((noticia) => temaDe(noticia) === tema)).map((pagina) => ({
+      params: { tema: tema.clave, page: pagina.numero === 1 ? undefined : `pagina/${pagina.numero}` },
+      props: { pagina, tema, total },
+    })),
+  );
+}) satisfies GetStaticPaths;
+
+interface Props {
+  pagina: Pagina;
+  tema: Tema;
+  total: number;
+}
+
+const { pagina, tema, total } = Astro.props;
+const titulo =
+  pagina.numero === 1 ? `Noticias de ${tema.nombre}` : `Noticias de ${tema.nombre}, página ${pagina.numero}`;
+---
+
+<Base
+  title={titulo}
+  description={`Novedades oficiales de ${tema.nombre} en la nube, resumidas en español y con el enlace a la fuente.`}
+  current="explorar"
+>
+  <Feed pagina={pagina} base={`/tema/${tema.clave}/`} tema={tema.clave}>
+    <div class="encabezado" style={`--c: ${tema.color}`}>
+      <h1><span class="encabezado-icono"><IconoTema clave={tema.clave} size={24} /></span>{tema.nombre}</h1>
+      <p class="mono">
+        {total} {total === 1 ? "noticia" : "noticias"}{pagina.total > 1 && `, página ${pagina.numero} de ${pagina.total}`}
+      </p>
+    </div>
+  </Feed>
+</Base>

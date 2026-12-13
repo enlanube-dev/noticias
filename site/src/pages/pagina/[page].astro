@@ -1,6 +1,6 @@
 ---
 import type { GetStaticPaths } from "astro";
-import Listado from "../../components/Listado.astro";
+import Feed from "../../components/Feed.astro";
 import Base from "../../layouts/Base.astro";
 import { type Pagina, paginar, todasLasNoticias } from "../../lib/noticias";
 
@@ -18,11 +18,13 @@ const { pagina } = Astro.props;
 
 <Base
   title={`Noticias anteriores, página ${pagina.numero}`}
-  description="Los anuncios oficiales de los proveedores cloud, resumidos en español y con el enlace a la fuente."
+  description="Las novedades oficiales del ecosistema cloud, resumidas en español y con el enlace a la fuente."
   current="portada"
 >
-  <div class="portada portada-breve">
-    <h1>Noticias anteriores</h1>
-  </div>
-  <Listado pagina={pagina} base="/" />
+  <Feed pagina={pagina} base="/">
+    <div class="encabezado">
+      <h1>Noticias anteriores</h1>
+      <p class="mono">Página {pagina.numero} de {pagina.total}</p>
+    </div>
+  </Feed>
 </Base>

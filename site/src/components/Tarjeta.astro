@@ -1,0 +1,70 @@
+---
+import ArrowRight from "@lucide/astro/icons/arrow-right";
+import ExternalLink from "@lucide/astro/icons/external-link";
+import {
+  enlace,
+  estadoDe,
+  extracto,
+  hora,
+  type Noticia,
+  proveedor,
+  temaDe,
+} from "../lib/noticias";
+import InsigniaEstado from "./InsigniaEstado.astro";
+import InsigniaProveedor from "./InsigniaProveedor.astro";
+import InsigniaTema from "./InsigniaTema.astro";
+
+interface Props {
+  noticia: Noticia;
+}
+
+const MAX_SERVICIOS = 4;
+const { noticia } = Astro.props;
+const datos = noticia.data;
+const tema = temaDe(noticia);
+const estado = estadoDe(noticia);
+const servicios = datos.services.slice(0, MAX_SERVICIOS);
+const region = datos.regions[0];
+const otrasRegiones = datos.regions.length - 1;
+const href = enlace(noticia);
+---
+
+<article class="tarjeta">
+  <div class="tarjeta-cabeza">
+    <p class="tarjeta-clasificacion">
+      <InsigniaProveedor proveedor={proveedor(datos.provider)} />
+      {tema && <InsigniaTema tema={tema} />}
+    </p>
+    {estado && <InsigniaEstado estado={estado} />}
+  </div>
+  <h3 class="tarjeta-titulo"><a href={href}>{datos.title}</a></h3>
+  <p class="tarjeta-resumen">{extracto(datos.summary)}</p>
+  {
+    servicios.length > 0 && (
+      <ul class="etiquetas" lang="en" aria-label="Servicios">
+        {servicios.map((servicio) => (
+          <li>{servicio}</li>
+        ))}
+      </ul>
+    )
+  }
+  <div class="tarjeta-pie">
+    <a class="tarjeta-fuente" href={datos.url} rel="external" hreflang="en">
+      <ExternalLink size={14} stroke-width={1.75} />
+      {datos.source_name}
+      <span class="oculto">(anuncio original, en inglés)</span>
+    </a>
+    {
+      region && (
+        <span class="mono codigo" title={region.name}>
+          {region.code}
+          {otrasRegiones > 0 && <span class="codigo-mas">+{otrasRegiones}</span>}
+        </span>
+      )
+    }
+    <time class="mono" datetime={datos.published_at.toISOString()}>{hora(datos.published_at)}</time>
+    <a class="tarjeta-leer" href={href} tabindex="-1" aria-hidden="true">
+      Leer noticia <ArrowRight size={16} stroke-width={1.75} />
+    </a>
+  </div>
+</article>
