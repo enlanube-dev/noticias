@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import feedparser
 
@@ -20,7 +21,7 @@ class RssAdapter:
         title = html_to_text(entry.get("title") or "")
         published = self.published(entry)
         text = truncate(html_to_text(self.body(entry)), MAX_SOURCE_CHARS)
-        if not link.startswith("https://") or not title or not text or published is None:
+        if not self.same_host(source, link) or not title or not text or published is None:
             return None
         return Item(
             provider=source.provider,
@@ -31,6 +32,15 @@ class RssAdapter:
             source_text=text,
             categories=self.categories(entry),
         )
+
+    def same_host(self, source: Source, link: str) -> bool:
+        if not link.startswith("https://"):
+            return False
+        try:
+            host = urlsplit(link).hostname
+        except ValueError:
+            return False
+        return host is not None and host == urlsplit(source.url).hostname
 
     def body(self, entry: Any) -> str:
         contents = entry.get("content") or []

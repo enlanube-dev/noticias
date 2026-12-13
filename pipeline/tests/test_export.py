@@ -85,3 +85,14 @@ def test_unknown_source_is_an_error() -> None:
             [record("e" * 64, "https://x.dev/a/", datetime(2026, 12, 1, tzinfo=UTC), "otra")],
             [WHATS_NEW],
         )
+
+
+def test_collision_suffix_is_checked_again() -> None:
+    base = "https://aws.amazon.com/about-aws/whats-new/2026/12/"
+    first = record("a" * 64, base + "same/", datetime(2026, 12, 1, tzinfo=UTC))
+    clash = record("e" * 64, base + "same-dddddddd/", datetime(2026, 12, 2, tzinfo=UTC))
+    second = record("d" * 64, base + "same/?v=2", datetime(2026, 12, 3, tzinfo=UTC))
+    entries = build_entries([first, clash, second], [WHATS_NEW])
+    ids = [entry["id"] for entry in entries]
+    assert ids == ["2026/12/same-dddddddddddddddd", "2026/12/same-dddddddd", "2026/12/same"]
+    assert len(set(ids)) == len(ids)

@@ -66,9 +66,16 @@ def load_prompt(version: str = PROMPT_VERSION) -> str:
     return prompt.read_text(encoding="utf-8")
 
 
+def strip_closing_tags(value: str) -> str:
+    previous = None
+    while previous != value:
+        previous, value = value, CLOSING_TAGS.sub("", value)
+    return value
+
+
 def render_source(item: Item) -> str:
-    title = CLOSING_TAGS.sub("", item.title_en)
-    text = CLOSING_TAGS.sub("", item.source_text)
+    title = strip_closing_tags(item.title_en)
+    text = strip_closing_tags(item.source_text)
     return f"<fuente>\n<titulo>{title}</titulo>\n<texto>\n{text}\n</texto>\n</fuente>"
 
 

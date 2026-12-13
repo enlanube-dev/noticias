@@ -58,8 +58,9 @@ resource "aws_lambda_function" "ingest" {
 
   environment {
     variables = {
-      TABLE_NAME   = aws_dynamodb_table.news.name
-      MAX_AGE_DAYS = tostring(var.max_age_days)
+      TABLE_NAME         = aws_dynamodb_table.news.name
+      MAX_AGE_DAYS       = tostring(var.max_age_days)
+      MAX_NEW_PER_SOURCE = tostring(var.max_new_per_source)
     }
   }
 

@@ -20,13 +20,17 @@ function redirect(location) {
   };
 }
 
+function canonical(path, querystring) {
+  return "https://" + CANONICAL_HOST + path + querySuffix(querystring);
+}
+
 function handler(event) {
   var request = event.request;
   var uri = request.uri;
   var host = request.headers.host ? request.headers.host.value : CANONICAL_HOST;
 
   if (host !== CANONICAL_HOST) {
-    return redirect("https://" + CANONICAL_HOST + uri + querySuffix(request.querystring));
+    return redirect(canonical(uri, request.querystring));
   }
 
   if (uri.endsWith("/")) {
@@ -36,7 +40,7 @@ function handler(event) {
 
   var last = uri.substring(uri.lastIndexOf("/") + 1);
   if (last.indexOf(".") === -1) {
-    return redirect(uri + "/" + querySuffix(request.querystring));
+    return redirect(canonical(uri + "/", request.querystring));
   }
 
   return request;

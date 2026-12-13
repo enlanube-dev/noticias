@@ -8,7 +8,7 @@ from boto3.dynamodb.types import TypeSerializer
 from moto import mock_aws
 
 from noticias.handlers import ingest, summarize
-from noticias.models import Item, Status, Summary
+from noticias.models import Item, Status, Summary, item_id
 from noticias.repo import NewsRepository
 from noticias.sources.http import FeedState, FetchResult
 from noticias.summarize.llm import SummaryError, SummaryRefusedError
@@ -79,6 +79,51 @@ def test_ingest_raises_when_everything_fails(repo: NewsRepository) -> None:
 
     with pytest.raises(ingest.IngestError):
         ingest.run([WHATS_NEW, NEWS_BLOG], repo, fetcher=fetcher, now=NOW)
+
+
+def rss_feed(entries: list[tuple[str, str]]) -> bytes:
+    items = "".join(
+        f"<item><title>{slug}</title><link>https://aws.amazon.com/blogs/aws/{slug}/</link>"
+        f"<description>texto</description><pubDate>{date}</pubDate></item>"
+        for slug, date in entries
+    )
+    return (
+        f'<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>{items}</channel></rss>'
+    ).encode()
+
+
+def static_fetcher(content: bytes) -> Callable[[str, FeedState], FetchResult]:
+    return lambda url, state: FetchResult(content=content, state=FeedState())
+
+
+def test_ingest_caps_new_items_per_source(repo: NewsRepository) -> None:
+    feed = rss_feed(
+        [(f"n-{hour:02d}", f"Sat, 12 Dec 2026 {hour:02d}:00:00 GMT") for hour in range(6)]
+    )
+    fetcher = static_fetcher(feed)
+    first = ingest.run([NEWS_BLOG], repo, fetcher=fetcher, now=NOW, max_new=4)
+    assert (first[0].new, first[0].capped, first[0].duplicated) == (4, 2, 0)
+    assert repo.get(blog_id("n-05")) is not None
+    assert repo.get(blog_id("n-00")) is None
+    second = ingest.run([NEWS_BLOG], repo, fetcher=fetcher, now=NOW, max_new=4)
+    assert (second[0].new, second[0].capped, second[0].duplicated) == (2, 0, 4)
+
+
+def test_ingest_skips_future_items(repo: NewsRepository) -> None:
+    feed = rss_feed(
+        [
+            ("ahora", "Sat, 12 Dec 2026 12:30:00 GMT"),
+            ("futuro", "Sun, 31 Dec 2028 00:00:00 GMT"),
+            ("viejo", "Sat, 01 Jan 2000 00:00:00 GMT"),
+        ]
+    )
+    reports = ingest.run([NEWS_BLOG], repo, fetcher=static_fetcher(feed), now=NOW, max_age=MONTH)
+    assert (reports[0].new, reports[0].future, reports[0].too_old) == (1, 1, 1)
+    assert repo.get(blog_id("futuro")) is None
+
+
+def blog_id(slug: str) -> str:
+    return item_id(f"https://aws.amazon.com/blogs/aws/{slug}/")
 
 
 SERIALIZER = TypeSerializer()
