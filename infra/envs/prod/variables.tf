@@ -27,3 +27,20 @@ variable "github_repo" {
   type        = string
   default     = "noticias"
 }
+
+variable "alert_email" {
+  description = "Email de alarmas y alertas de presupuesto. En CI viene del secret ALERT_EMAIL (TF_VAR_alert_email)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "alert_email debe ser un email válido (secret ALERT_EMAIL en GitHub)."
+  }
+}
+
+variable "summarize_enabled" {
+  description = "Activa el stream hacia la Lambda de resumen y el barrido diario. Requiere la API key del proveedor en SSM."
+  type        = bool
+  default     = true
+}

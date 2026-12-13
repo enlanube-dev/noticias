@@ -5,12 +5,14 @@ on:
     paths:
       - "infra/envs/**"
       - "infra/modules/**"
+      - "infra/.tflint.hcl"
       - ".github/workflows/infra.yml"
   push:
     branches: [master]
     paths:
       - "infra/envs/**"
       - "infra/modules/**"
+      - "infra/.tflint.hcl"
       - ".github/workflows/infra.yml"
   workflow_dispatch:
 
@@ -27,6 +29,8 @@ env:
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
+  TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+  TFLINT_VERSION: "v0.66.0"
   TF_ENCRYPTION: |
     key_provider "pbkdf2" "plan" {
       passphrase = "${{ secrets.TOFU_PLAN_PASSPHRASE }}"
@@ -72,6 +76,18 @@ jobs:
       - name: tofu fmt
         working-directory: infra
         run: tofu fmt -check -recursive -diff
+
+      - uses: terraform-linters/setup-tflint@v6.3.2
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
+
+      - name: tflint
+        working-directory: infra
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          tflint --recursive --config "$PWD/.tflint.hcl" --format compact
 
       - name: tofu init
         run: tofu init -lockfile=readonly
@@ -119,7 +135,10 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: tfplan-prod
-          path: ${{ env.WORKDIR }}/tfplan
+          path: |
+            ${{ env.WORKDIR }}/tfplan
+            ${{ env.WORKDIR }}/.build/
+          include-hidden-files: true
           retention-days: 3
           if-no-files-found: error
 

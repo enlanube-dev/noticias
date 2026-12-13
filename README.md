@@ -1,20 +1,24 @@
 # noticias · enlanube
 
 [![infra](https://github.com/enlanube-dev/noticias/actions/workflows/infra.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/infra.yml)
+[![ci](https://github.com/enlanube-dev/noticias/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/ci.yml)
+[![deploy-pipeline](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml)
+[![Python](https://img.shields.io/badge/Python-3.15-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![uv](https://img.shields.io/badge/uv-0.13.15-DE5FE9?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
 [![OpenTofu](https://img.shields.io/badge/OpenTofu-1.13.11-FFDA18?logo=opentofu&logoColor=black)](https://opentofu.org)
 [![AWS](https://img.shields.io/badge/AWS-serverless-FF9900)](https://aws.amazon.com)
-[![Amazon Bedrock](https://img.shields.io/badge/Amazon%20Bedrock-Claude%20Haiku%205.5-01A88D)](https://aws.amazon.com/bedrock/)
+[![Claude Haiku 5.5](https://img.shields.io/badge/Claude%20Haiku%205.5-OpenRouter-D97757?logo=anthropic&logoColor=white)](https://openrouter.ai/anthropic/claude-haiku-5.5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **Noticias cloud en español: traducciones y resúmenes automáticos de anuncios oficiales, siempre con link a la fuente. 100% serverless.**
 
 🌐 [noticias.enlanube.dev](https://noticias.enlanube.dev) · primer producto de la marca [enlanube](https://enlanube.dev)
 
-> 🚧 En construcción: fase 0 (base e infraestructura de bootstrap).
+> 🚧 En construcción: fase 2 (infraestructura del pipeline en AWS).
 
 ## Qué hace
 1. Lee cada hora las fuentes oficiales. Para empezar: AWS *What's New* y AWS News Blog.
-2. Por cada noticia nueva, genera con un LLM (Claude Haiku en Amazon Bedrock) el título traducido y un resumen en español.
+2. Por cada noticia nueva, genera con un LLM (Claude Haiku 5.5, vía OpenRouter) el título traducido y un resumen en español.
 3. Publica un sitio estático donde cada noticia tiene su link a la fuente original.
 
 ## Reglas editoriales
@@ -39,7 +43,7 @@ sequenceDiagram
     participant RSS as Feeds RSS de AWS
     participant DDB as DynamoDB<br/>noticias
     participant SUM as Lambda<br/>noticias-summarize
-    participant BR as Bedrock<br/>Claude Haiku 5.5
+    participant BR as OpenRouter<br/>Claude Haiku 5.5
     participant DLQ as SQS DLQ
     participant ALR as CloudWatch + SNS
 
@@ -59,7 +63,8 @@ sequenceDiagram
             end
         end
     end
-    SUM->>BR: InvokeModel con prompt v1 y texto fuente
+    SUM->>DDB: GetItem, sigue solo si está PENDING
+    SUM->>BR: Messages API con prompt versionado y texto fuente
     BR-->>SUM: JSON con título, resumen, puntos clave, servicios y regiones
     SUM->>SUM: verificación de fidelidad contra el texto fuente
     alt todo está en la fuente
@@ -72,6 +77,7 @@ sequenceDiagram
         DLQ--)ALR: alarma
         ALR--)ALR: email al autor
     end
+    Note over SCH,SUM: una vez al día, el barrido resume lo que siga PENDING hace más de 1 hora
 ```
 
 **Publicación del sitio y lectura:**
@@ -140,17 +146,48 @@ sequenceDiagram
     end
 ```
 
+**Despliegue del código de las Lambdas** (OpenTofu crea las funciones con un código inicial vacío y no vuelve a tocar el código):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor DEV as Autor
+    participant GH as GitHub Actions<br/>deploy-pipeline.yml
+    participant STS as AWS STS
+    participant L as Lambdas<br/>ingest y summarize
+
+    DEV->>GH: merge a master con cambios en pipeline/ o config/
+    GH->>GH: uv sync --locked, pytest
+    GH->>GH: build_lambda.py: zip reproducible para arm64 y Python 3.15
+    GH-->>DEV: espera aprobación en el environment production
+    DEV->>GH: aprueba
+    GH->>STS: AssumeRoleWithWebIdentity como gh-deploy
+    STS-->>GH: credenciales temporales
+    GH->>L: UpdateFunctionCode con el mismo zip en ambas
+    L-->>GH: CodeSha256 y estado, publicados en el resumen del job
+```
+
 ### Ingesta (`noticias-ingest`)
 - Lee `config/sources.yaml`. Cada fuente declara `provider` (aws, azure, gcp…), `adapter` y `url`.
-- Cada adapter convierte su feed en un `Item` normalizado. El adapter `rss` es genérico; los específicos solo corrigen particularidades de cada fuente.
+- Cada adapter convierte su feed en un `Item` normalizado (texto plano, URL canónica sin parámetros de tracking, fecha en UTC). Hay dos:
+  - `rss`, genérico: usa el contenido completo (`content:encoded`) si existe y, si no, la descripción. Lo usa el AWS News Blog.
+  - `aws_whats_new`: usa la descripción y toma los servicios de las categorías `general:products/...`.
+- Solo ingesta noticias de los últimos 7 días (`MAX_AGE_DAYS`). Si una fuente falla, las demás siguen; la ejecución falla solo si fallan todas.
 - Deduplica con un `PutItem` condicional sobre `id = sha256(url canónica)`. Si el ítem ya existe, no se escribe nada y tampoco se dispara el stream.
 - Usa `ETag` y `If-Modified-Since` para no descargar feeds que no cambiaron.
 
 ### Resumen (`noticias-summarize`)
 - Se dispara con DynamoDB Streams, filtrando solo `INSERT`. Que Lambda lea el stream no tiene costo.
-- Llama a Bedrock a través de una interfaz `Summarizer`. El modelo es configurable y cambiarlo no toca el pipeline.
-- La salida es JSON estructurado: `{titulo, resumen, puntos_clave[], servicios[], regiones[]}`.
-- Si falla, reintenta con bisect y, al agotar los reintentos, manda el registro a la DLQ de SQS, que dispara una alarma.
+- Llama a Claude a través de una interfaz `Summarizer`, con el SDK oficial `anthropic` y la Messages API. El proveedor se elige con `llm_provider` (`LLM_PROVIDER`):
+  - `openrouter` (por defecto): `anthropic/claude-haiku-5.5`, con la API compatible con Anthropic de OpenRouter. Pide solo proveedores que respeten todos los parámetros (`require_parameters`) y que no guarden datos (`data_collection: deny`).
+  - `bedrock`: `anthropic.claude-haiku-5-5` en Amazon Bedrock, para cuando la cuenta tenga cuota de tokens.
+- El modelo es configurable (`llm_model_id`) y cambiar de modelo o de proveedor no toca el pipeline.
+- Usa Claude Haiku 5.5 con `effort: low` y salida estructurada con esquema JSON estricto: `{titulo, resumen, puntos_clave[], servicios[], regiones[]}`.
+- Antes de llamar al modelo relee el ítem: si ya no está `PENDING`, lo salta. Así un reintento del stream no paga dos veces el mismo resumen.
+- Si el modelo rechaza la solicitud o devuelve una respuesta inválida, la noticia queda en `NEEDS_REVIEW`. Los errores de infraestructura (throttling, red) sí se reintentan.
+- Lee el stream en lotes de 5, desde el registro más antiguo disponible (`TRIM_HORIZON`). Ante un error corta el lote y reporta solo ese registro; Lambda reintenta 3 veces con bisect y, al agotarse, manda el registro a la DLQ de SQS, que dispara una alarma.
+- **Barrido de pendientes:** una vez al día la misma Lambda recibe `{"action": "sweep"}` y resume lo que siga `PENDING` hace más de 1 hora (hasta 50 por ejecución). Cubre lo que el stream no alcanzó a procesar, que solo guarda 24 horas.
+- **Interruptor `summarize_enabled`** (por defecto `true`): activa el stream y el barrido. Si se apaga, la ingesta sigue guardando noticias en `PENDING` y el barrido las procesa al volver a encenderlo.
 
 ### Datos (DynamoDB `noticias`, on-demand)
 | Atributo | Descripción |
@@ -158,12 +195,14 @@ sequenceDiagram
 | `id` (PK) | sha256 de la URL canónica |
 | `provider`, `source` | p. ej. `aws`, `aws-whats-new` |
 | `url`, `published_at`, `title_en`, `source_text` | datos originales (`source_text` se guarda para auditoría) |
-| `title_es`, `summary_es`, `key_points` | salida del LLM |
-| `status` | `PENDING` · `PUBLISHED` · `NEEDS_REVIEW` · `FAILED` |
+| `categories` | categorías del feed (servicios, temas) |
+| `title_es`, `summary_es`, `key_points`, `services`, `regions` | salida del LLM |
+| `status` | `PENDING` · `PUBLISHED` · `NEEDS_REVIEW` |
 | `model_id`, `prompt_version`, `fidelity_issues` | trazabilidad |
 
-- GSI `by_date`: (`feed` = "ALL", `published_at`), para listar en orden cronológico.
+- GSI `by_date`: (`feed` = "ALL", `published_at`), para listar en orden cronológico. `feed` solo se escribe al publicar, así que el índice contiene únicamente noticias `PUBLISHED`.
 - Ítem `META#last_change`: indica que hay algo nuevo para publicar.
+- Ítems `SOURCE#<id>`: guardan el `ETag` y el `Last-Modified` de cada feed.
 
 ### Sitio
 - Astro genera HTML estático a partir de un JSON exportado de DynamoDB en tiempo de build.
@@ -171,9 +210,9 @@ sequenceDiagram
 - Se publica en S3 privado detrás de CloudFront con OAC.
 
 ### Fidelidad: "no inventar"
-1. **Prompt versionado** (`prompts/v1.md`): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
+1. **Prompt versionado** (`prompts/v2.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
 2. **Salida estructurada** con un esquema JSON.
-3. **Verificación determinista** (`fidelity.py`): todo código de región, número o porcentaje y nombre de servicio "Amazon/AWS X" que aparezca en la salida tiene que estar en `source_text`. Si alguno no está, la noticia queda en `NEEDS_REVIEW` y no se publica.
+3. **Verificación determinista** (`fidelity.py`): todo código de región, número o porcentaje y nombre de servicio "Amazon/AWS X" que aparezca en la salida tiene que estar en la fuente, igual que cada entrada de `servicios` y `regiones`. Los números se comparan sin separadores (`99,95` = `99.95`) y aceptan su forma en palabras (`three` = `3`). Si algo no está, la noticia queda en `NEEDS_REVIEW` con el detalle en `fidelity_issues` y no se publica.
 4. **Trazabilidad**: cada noticia registra `model_id` y `prompt_version`.
 
 ### Extensibilidad
@@ -186,19 +225,22 @@ Para agregar una fuente nueva, como Azure Updates o GCP Release Notes, se agrega
 - **Repo público sin secretos:** nada de state, tfvars ni credenciales en git; el plan viaja cifrado y el account ID se oculta en los logs de Actions.
 - **Bucket del sitio** privado, accesible solo vía OAC. Headers de seguridad (CSP y HSTS) desde CloudFront.
 - **Prompt injection** desde los feeds: el texto RSS se trata como dato, el modelo no tiene herramientas y la verificación de fidelidad filtra la salida.
-- **Excepción a "sin llaves"**: el provider de Cloudflare usa un API token acotado a la zona `enlanube.dev` (DNS y reglas), guardado como secret de GitHub.
+- **Excepciones a "sin llaves"**:
+  - el provider de Cloudflare usa un API token acotado a la zona `enlanube.dev` (DNS y reglas), guardado como secret de GitHub;
+  - la API key de OpenRouter vive en SSM Parameter Store (`SecureString`, `/noticias/openrouter-api-key`). Se crea a mano, nunca pasa por OpenTofu, el state ni los logs, y solo la Lambda de resumen puede leerla. La key tiene un límite de gasto mensual en OpenRouter.
 
 ## Costo
-Meta: **menos de USD 5 al mes**. Estimación: **USD 0,25 a 1 al mes**, casi todo en Bedrock.
+Meta: **menos de USD 5 al mes**. Estimación: **USD 0,25 a 1 al mes**, casi todo en el modelo.
 
 Supuestos: entre 350 y 450 noticias al mes (unas 3 veces más durante re:Invent), cada una con unos 2.000 tokens de entrada y 500 de salida. La ingesta corre cada hora y el sitio se reconstruye solo cuando hay cambios.
 
 | Recurso | Uso | USD/mes |
 |---|---|---|
-| Bedrock, Claude Haiku 5.5 (referencia: USD 0,10 entrada / 0,50 salida por millón de tokens) | ~0,8M tokens de entrada, ~0,2M de salida | ~0,20 (pico ~0,60) |
+| Claude Haiku 5.5 vía OpenRouter (USD 0,10 entrada / 0,50 salida por millón de tokens, sin recargo; 5,5% al comprar créditos) | ~0,8M tokens de entrada, ~0,2M de salida | ~0,20 (pico ~0,60) |
+| SSM Parameter Store | 1 parámetro `SecureString` estándar | 0 |
 | Lambda | ~1.200 invocaciones, 256 MB, arm64 | 0 (free tier) |
 | EventBridge Scheduler | ~730 invocaciones | 0 (14M gratis) |
-| DynamoDB on-demand + Streams | < 100 MB, pocos miles de escrituras | ~0 |
+| DynamoDB on-demand + Streams + PITR | < 100 MB, pocos miles de escrituras | ~0,02 |
 | S3 (sitio, state) | < 1 GB | ~0,03 |
 | CloudFront, CloudFront Functions, ACM | dentro del free tier | 0 |
 | CloudWatch Logs (retención de 14 días) y alarmas, SQS, SNS | dentro del free tier | 0 |
@@ -213,27 +255,27 @@ El dominio `enlanube.dev` se paga aparte, alrededor de USD 12 al año en Cloudfl
 |---|---|
 | NAT Gateway | ~USD 32/mes. Las Lambdas no van en VPC |
 | Hosted zone de Route 53 | USD 0,50/mes. El DNS está en Cloudflare |
-| Secrets Manager | USD 0,40 por secreto. Se usa OIDC; si hace falta un parámetro, SSM Parameter Store estándar |
+| Secrets Manager | USD 0,40 por secreto. La única key (OpenRouter) va en SSM Parameter Store estándar: no necesita rotación automática |
 | KMS CMK | USD 1/mes. Se usan las llaves administradas por AWS (SSE-S3, la de DynamoDB) |
 | Tabla DynamoDB para locks de OpenTofu | El lockfile nativo de S3 (`use_lockfile`) la reemplaza |
 | Builds en CodeBuild | Se usa GitHub Actions, gratis en un repo público |
 
-**Protección:** AWS Budgets con alertas a USD 3 y USD 5 por email, y alarmas de la DLQ y de errores de Lambda para detectar bucles de reintentos que dispararían el gasto en Bedrock.
+**Protección:** AWS Budgets con alertas a USD 3 y USD 5 por email, y alarmas de la DLQ y de errores de Lambda para detectar bucles de reintentos que dispararían el gasto en el modelo. El gasto en OpenRouter no pasa por AWS Budgets: lo acota el límite mensual de la key.
 
 ## Decisiones de diseño
 Las decisiones principales y sus alternativas están en [docs/adr/](docs/adr/): OpenTofu como IaC, hosting en S3 + CloudFront y el modelo LLM con verificación de fidelidad.
 
 ## Stack
-OpenTofu · Python (Lambda) · Amazon DynamoDB · Amazon Bedrock · Astro + Pagefind · S3 + CloudFront · GitHub Actions con OIDC, sin access keys · Cloudflare DNS.
+OpenTofu · Python (Lambda) · Amazon DynamoDB · Claude Haiku 5.5 (OpenRouter; Amazon Bedrock como alternativa) · Astro + Pagefind · S3 + CloudFront · GitHub Actions con OIDC, sin access keys · Cloudflare DNS.
 
 Siempre se usan las últimas versiones estables, fijadas en los lockfiles y en los workflows.
 
 ## Estructura
 ```
 config/      fuentes (sources.yaml)
-pipeline/    código Python de las Lambdas (ingesta, resumen, fidelidad)
+pipeline/    código Python de las Lambdas (ingesta, resumen, fidelidad), tests, build y evaluación
 site/        sitio estático (Astro)
-scripts/     export de datos, build de Lambdas, evaluación de resúmenes
+scripts/     export de datos para el sitio
 infra/       OpenTofu: bootstrap/, modules/, envs/prod/
 docs/        diagrama de arquitectura (diagrams.net) y ADRs
 assets/      imágenes del README (capturas, diagrama exportado)
@@ -242,7 +284,43 @@ assets/      imágenes del README (capturas, diagrama exportado)
 ## Puesta en marcha
 1. **Cuenta AWS estándar** (no un *project* de la nueva experiencia de AWS) y bootstrap de `infra/bootstrap`, aplicado localmente una sola vez: crea el bucket de state, el proveedor OIDC de GitHub y los roles de CI.
 2. Todo cambio entra por PR a `master`. Los cambios en `infra/envs/prod` se despliegan con el workflow `infra`: plan en el PR, y al hacer merge, plan → aprobación manual → apply.
-3. Las fases siguientes se documentan a medida que se implementan.
+3. **Secrets de GitHub:** `ALERT_EMAIL` (repo y Dependabot) recibe las alarmas y las alertas de presupuesto. AWS manda un email para confirmar la suscripción a SNS; hay que aceptarlo.
+4. **API key de OpenRouter**, antes del primer apply del pipeline: crear una key con límite de gasto mensual en openrouter.ai y guardarla en SSM (se pide sin eco, para que no quede en el historial):
+
+   ```sh
+   read -rs OPENROUTER_API_KEY
+   aws ssm put-parameter --name /noticias/openrouter-api-key --type SecureString --value "$OPENROUTER_API_KEY"
+   ```
+5. **Código de las Lambdas:** después del primer apply del pipeline, correr el workflow `deploy-pipeline` (también corre solo en cada merge que toca `pipeline/` o `config/`). Si corre antes de que existan las funciones, falla y basta con repetirlo.
+6. **Procesar lo acumulado:** las noticias que entren antes del primer deploy de código quedan en `PENDING`. El barrido diario las resume solo; para no esperar, se puede invocar a mano:
+
+   ```sh
+   aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "sweep", "min_age_minutes": 0}' respuesta.json
+   ```
+7. Las fases siguientes se documentan a medida que se implementan.
+
+### Desarrollo del pipeline
+Requiere [uv](https://docs.astral.sh/uv/) 0.13.15 o superior; uv instala Python 3.15 si no está.
+
+```sh
+cd pipeline
+uv sync --locked
+uv run ruff check . && uv run ruff format --check .
+uv run pytest
+uv audit --locked --preview-features audit-command
+```
+
+El workflow `ci` corre lo mismo en cada PR que toca `pipeline/` o `config/`. Los tests usan fixtures reales recortadas de los feeds (`pipeline/tests/fixtures/feeds/`) y DynamoDB simulado con moto; no llaman a AWS.
+
+**Evaluación de calidad.** `scripts/eval_summaries.py` descarga los feeds, resume unas 15 noticias reales y escribe un reporte con la fuente y el resumen lado a lado en `reports/` (ignorado por git). Usa OpenRouter por defecto, con la key en la variable de entorno `OPENROUTER_API_KEY`:
+
+```sh
+cd pipeline
+read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
+uv run python scripts/eval_summaries.py --limit 15
+```
+
+Con Bedrock: `--provider bedrock --profile <perfil>`.
 
 **Etiquetas:** todos los recursos de AWS llevan `project`, `brand`, `env`, `stack`, `managed-by`, `repository` e `iac-path`, más `component` y `visibility` según el recurso. Las keys van en minúsculas y con guion medio.
 

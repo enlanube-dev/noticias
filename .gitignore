@@ -40,5 +40,6 @@ Thumbs.db
 
 tfplan
 plan.txt
+.build/
 
 docs/private/

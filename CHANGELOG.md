@@ -2,6 +2,61 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: fase 2, infraestructura del pipeline
+
+### Agregado
+- **Módulo `infra/modules/pipeline`**, usado por `infra/envs/prod` (24 recursos):
+  - tabla DynamoDB `noticias` on-demand, con stream (`NEW_IMAGE`), índice `by_date`, PITR y protección contra borrado;
+  - Lambdas `noticias-ingest` y `noticias-summarize` (Python 3.15, arm64, logs JSON con retención de 14 días);
+  - roles bajo `/noticias/` con el permissions boundary y permisos mínimos por función;
+  - EventBridge Scheduler: ingesta cada hora y barrido diario de pendientes;
+  - stream → resumen con filtro `INSERT` de noticias, lotes de 5, bisect, 3 reintentos y DLQ en SQS;
+  - alarmas (DLQ, atraso del stream, errores de ambas Lambdas) a un tópico SNS con suscripción por email;
+  - AWS Budgets de USD 5 al mes, con alertas al 60% y 100% del gasto real y al 100% del pronóstico.
+- **Barrido de pendientes** en `noticias-summarize` (`{"action": "sweep"}`), con tests.
+- **`pipeline/scripts/build_lambda.py`**: zip reproducible para Lambda (dependencias para Linux arm64 y Python 3.15, con hashes del lock). Pesa unos 25 MiB.
+- **Workflow `deploy-pipeline.yml`**: tests, build y publicación del código en ambas Lambdas, con aprobación en el environment `production`.
+- **TFLint** 0.66.0 con el ruleset de AWS en el workflow `infra`. El CI también arma el zip de las Lambdas.
+- **Shield** del workflow `deploy-pipeline`.
+
+### Decisiones
+- **El código de las Lambdas se despliega aparte de la infraestructura.** OpenTofu crea las funciones con un zip inicial vacío e ignora los cambios de código; el workflow `deploy-pipeline` publica el código real. Así los planes de infra no dependen del build.
+- **Interruptor `summarize_enabled`**, encendido después de la evaluación (15 de 15 publicables con el prompt `v2`). Si se apaga, la ingesta sigue guardando noticias en `PENDING` y el barrido las procesa al volver a encenderlo.
+- **Claude Haiku 5.5 vía OpenRouter** (`llm_provider = "openrouter"`). AWS rechazó la cuota de tokens de Bedrock para la cuenta nueva. OpenRouter expone la Messages API de Anthropic, así que se sigue usando el SDK oficial `anthropic` con el mismo modelo y precio. Bedrock queda como alternativa (`llm_provider = "bedrock"`) sin tocar el pipeline.
+- **La API key de OpenRouter va en SSM Parameter Store** (`SecureString`, gratis), no en Secrets Manager (USD 0,40 al mes): no hay rotación automática que aprovechar. Se crea a mano, fuera de OpenTofu, y solo la Lambda de resumen la lee. El permissions boundary del bootstrap suma `ssm:GetParameter` sobre `/noticias/*` y `kms:Decrypt` vía SSM.
+- **El email de alertas es un secret** (`ALERT_EMAIL`) y una variable `sensitive`: no aparece en el plan ni en los logs.
+- **Las invocaciones asíncronas no se reintentan** (la ingesta vuelve a correr en una hora) y el Scheduler reintenta 2 veces si no logra invocar la ingesta.
+- **Primera evaluación con noticias reales** (15 noticias, OpenRouter): 11 publicables y 4 a revisión, todas por falsos positivos. El modelo antepone "Amazon" o "AWS" a nombres que la fuente escribe sin prefijo ("Aurora MySQL", "IAM"). La verificación ahora acepta ese prefijo si el resto del nombre aparece en la fuente como palabra completa.
+- **Prompt `v2`:** copia los nombres oficiales completos, sin traducir el "for" ("Amazon RDS for SQL Server", no "para") y sin agregar prefijos. `v1` queda en el repo para trazabilidad.
+- **Sin concurrencia reservada:** las cuentas nuevas no tienen margen para reservarla; el stream ya limita la concurrencia a una invocación por shard.
+
+## [Sin publicar]: fase 1, pipeline local
+
+### Agregado
+- **Paquete `noticias`** en `pipeline/` (Python 3.15, uv 0.13.15):
+  - modelos normalizados (`Item`, `Summary`) e `id` = sha256 de la URL canónica, sin parámetros de tracking;
+  - fuentes en `config/sources.yaml` con validación (ids en kebab-case, adapter conocido, solo https, sin duplicados);
+  - descarga de feeds con `ETag`/`If-Modified-Since`, timeout y límite de 5 MiB;
+  - adapters `rss` (genérico, usado por el AWS News Blog) y `aws_whats_new`;
+  - repositorio DynamoDB: alta condicional (deduplicación), estado de cada feed, resultado del resumen condicionado a `PENDING` y marca `META#last_change`;
+  - cliente de Claude (`ClaudeSummarizer`) con Claude Haiku 5.5, `effort: low` y salida con esquema JSON estricto, sobre OpenRouter o Amazon Bedrock;
+  - prompt `v1` en español, que trata la fuente como dato y prohíbe completar información;
+  - verificación de fidelidad determinista: regiones, cifras y servicios de la salida deben estar en la fuente;
+  - handlers `ingest` (programado) y `summarize` (DynamoDB Streams, con `batchItemFailures`).
+- **Tests** (61) con fixtures reales recortadas de ambos feeds y DynamoDB simulado con moto.
+- **`scripts/eval_summaries.py`**: resume noticias reales y genera un reporte lado a lado en `reports/`.
+- **Workflow `ci.yml`**: `uv sync --locked`, ruff (lint y formato), pytest y `uv audit`.
+- **Dependabot** para las dependencias de Python (`uv`, en `/pipeline`).
+- **Shields** de `ci`, Python y uv en el README.
+
+### Decisiones
+- **El AWS News Blog usa el adapter genérico `rss`**: su feed trae el artículo completo en `content:encoded` y no necesita un adapter propio.
+- **El índice `by_date` solo contiene noticias publicadas**: el atributo `feed` se escribe recién al pasar a `PUBLISHED`.
+- **Rechazos y respuestas inválidas del modelo van a `NEEDS_REVIEW`**, no a reintentos: repetir la llamada no los corrige. Los errores de infraestructura sí se reintentan y, al agotarse, van a la DLQ.
+- **Ante un error en un lote del stream se corta el procesamiento** y se reporta solo ese registro; Lambda reintenta desde ahí. Antes de resumir se relee el ítem para no pagar dos veces el mismo resumen.
+- **Solo se ingestan noticias de los últimos 7 días**, configurable con `MAX_AGE_DAYS`.
+- **Dependencias auditadas** con `uv audit` (sin vulnerabilidades conocidas al cerrar la fase).
+
 ## [Sin publicar]: fase 0, base y bootstrap
 
 ### Agregado
