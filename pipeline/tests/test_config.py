@@ -17,6 +17,7 @@ def test_repository_config_is_valid() -> None:
     sources = load_sources(REPO_CONFIG)
     assert {source.id for source in sources} == {"aws-whats-new", "aws-news-blog"}
     assert all(source.provider == "aws" for source in sources)
+    assert {source.name for source in sources} == {"AWS What's New", "AWS News Blog"}
 
 
 @pytest.mark.parametrize(
@@ -24,23 +25,26 @@ def test_repository_config_is_valid() -> None:
     [
         ("sources: []", "no hay fuentes"),
         ("otra: 1", "no hay fuentes"),
-        ("sources:\n  - id: a\n    provider: aws\n    adapter: rss\n", "faltan campos: url"),
         (
-            "sources:\n  - id: A_B\n    provider: aws\n    adapter: rss\n    url: https://x.dev/f\n",
+            "sources:\n  - id: a\n    name: A\n    provider: aws\n    adapter: rss\n",
+            "faltan campos: url",
+        ),
+        (
+            "sources:\n  - id: A_B\n    name: A\n    provider: aws\n    adapter: rss\n    url: https://x.dev/f\n",
             "id inválido",
         ),
         (
-            "sources:\n  - id: a\n    provider: aws\n    adapter: atom\n    url: https://x.dev/f\n",
+            "sources:\n  - id: a\n    name: A\n    provider: aws\n    adapter: atom\n    url: https://x.dev/f\n",
             "adapter desconocido",
         ),
         (
-            "sources:\n  - id: a\n    provider: aws\n    adapter: rss\n    url: http://x.dev/f\n",
+            "sources:\n  - id: a\n    name: A\n    provider: aws\n    adapter: rss\n    url: http://x.dev/f\n",
             "https",
         ),
         (
             "sources:\n"
-            "  - {id: a, provider: aws, adapter: rss, url: 'https://x.dev/1'}\n"
-            "  - {id: a, provider: aws, adapter: rss, url: 'https://x.dev/2'}\n",
+            "  - {id: a, name: A, provider: aws, adapter: rss, url: 'https://x.dev/1'}\n"
+            "  - {id: a, name: A, provider: aws, adapter: rss, url: 'https://x.dev/2'}\n",
             "duplicados",
         ),
     ],

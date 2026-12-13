@@ -3,8 +3,11 @@
 [![infra](https://github.com/enlanube-dev/noticias/actions/workflows/infra.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/infra.yml)
 [![ci](https://github.com/enlanube-dev/noticias/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/ci.yml)
 [![deploy-pipeline](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml)
+[![site](https://github.com/enlanube-dev/noticias/actions/workflows/site.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/site.yml)
 [![Python](https://img.shields.io/badge/Python-3.15-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![uv](https://img.shields.io/badge/uv-0.13.15-DE5FE9?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
+[![Astro](https://img.shields.io/badge/Astro-7.5.1-BC52EE?logo=astro&logoColor=white)](https://astro.build)
+[![Node.js](https://img.shields.io/badge/Node.js-26%20LTS-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![OpenTofu](https://img.shields.io/badge/OpenTofu-1.13.11-FFDA18?logo=opentofu&logoColor=black)](https://opentofu.org)
 [![AWS](https://img.shields.io/badge/AWS-serverless-FF9900)](https://aws.amazon.com)
 [![Claude Haiku 5.5](https://img.shields.io/badge/Claude%20Haiku%205.5-OpenRouter-D97757?logo=anthropic&logoColor=white)](https://openrouter.ai/anthropic/claude-haiku-5.5)
@@ -14,7 +17,7 @@
 
 🌐 [noticias.enlanube.dev](https://noticias.enlanube.dev) · primer producto de la marca [enlanube](https://enlanube.dev)
 
-> 🚧 En construcción: fase 2 (infraestructura del pipeline en AWS).
+> 🚧 En construcción: fase 3 (sitio estático en Astro).
 
 ## Qué hace
 1. Lee cada hora las fuentes oficiales. Para empezar: AWS *What's New* y AWS News Blog.
@@ -206,14 +209,17 @@ sequenceDiagram
 - Ítems `SOURCE#<id>`: guardan el `ETag` y el `Last-Modified` de cada feed.
 
 ### Sitio
-- Astro genera HTML estático a partir de un JSON exportado de DynamoDB en tiempo de build.
-- Páginas: home paginada, una página por noticia, listado por proveedor y `/rss.xml` en español. La búsqueda usa Pagefind (estática).
-- Se publica en S3 privado detrás de CloudFront con OAC.
+- Astro genera HTML estático a partir de un JSON exportado de DynamoDB en tiempo de build. `pipeline/scripts/export_news.py` lee las noticias `PUBLISHED` desde el índice `by_date` y escribe `site/data/news.json` (ignorado por git). El texto original del feed no se exporta: el sitio solo publica el resumen y el enlace a la fuente.
+- **Direcciones estables:** cada noticia vive en `/noticias/aaaa/mm/<slug>/`, con el slug tomado de la URL de la fuente. Si dos noticias chocan, la más antigua conserva la dirección y la nueva suma un sufijo con su id, así que una dirección publicada no cambia.
+- **Páginas:** portada paginada (20 por página, agrupadas por día), una página por noticia, listado por proveedor (`/proveedor/aws/`), búsqueda (`/buscar/`, con la Component UI de Pagefind; indexa el resumen, los puntos clave, los servicios y las regiones, así que se puede buscar por código como `us-east-1`; es la única página con JavaScript), `/rss.xml` con las últimas 50, `sitemap-index.xml` y 404.
+- **Diseño:** la fecha es el elemento central. Cada día tiene un riel con el número grande que queda fijo mientras se recorren sus noticias. Schibsted Grotesk para títulos e interfaz y Literata para el texto, autohospedadas con la API de fuentes de Astro. Modo claro y oscuro según el sistema, con contraste AA en todas las combinaciones de texto.
+- Cada noticia muestra el título original, los puntos clave, servicios y regiones (nombre oficial y código), el enlace a la fuente y un aviso de que el resumen es automático, con el modelo y la versión del prompt.
+- Se publica en S3 privado detrás de CloudFront con OAC (fase 4).
 
 ### Fidelidad: "no inventar"
 1. **Prompt versionado** (`prompts/v3.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
 2. **Salida estructurada** con un esquema JSON.
-3. **Verificación determinista** (`fidelity.py`): todo código de región, número o porcentaje y nombre de servicio "Amazon/AWS X" que aparezca en la salida tiene que estar en la fuente, igual que cada entrada de `servicios` y `regiones`. Los números se comparan sin separadores (`99,95` = `99.95`) y aceptan su forma en palabras (`three` = `3`). Un código de región también vale si la fuente trae su nombre oficial, como lo publica `botocore` (`ap-northeast-1` = "Asia Pacific (Tokyo)"), incluso agrupado por zona ("US East (N. Virginia, Ohio)") y sin importar los acentos ("São Paulo" = "Sao Paulo"). Antes de verificar, la lista `regiones` se normaliza a códigos: si el modelo devuelve nombres, se convierten con la misma tabla, y lo que no es una región concreta ("AWS GovCloud (US)") se descarta. Si algo no está, la noticia queda en `NEEDS_REVIEW` con el detalle en `fidelity_issues` y no se publica.
+3. **Verificación determinista** (`fidelity.py`): todo código de región, número o porcentaje y nombre de servicio "Amazon/AWS X" que aparezca en la salida tiene que estar en la fuente, igual que cada entrada de `servicios` y `regiones`. Los números se comparan sin separadores (`99,95` = `99.95`) y aceptan su forma en palabras (`three` = `3`). Un código de región también vale si la fuente trae su nombre oficial, como lo publica `botocore` (`ap-northeast-1` = "Asia Pacific (Tokyo)"), incluso agrupado por zona ("US East (N. Virginia, Ohio)") y sin importar los acentos ("São Paulo" = "Sao Paulo"). Antes de verificar, la lista `regiones` se normaliza a códigos: si el modelo devuelve nombres, se convierten con la misma tabla, y lo que no es una región concreta ("AWS GovCloud (US)") se descarta. También se marca un título que quedó igual al original en inglés. Si algo no está, la noticia queda en `NEEDS_REVIEW` con el detalle en `fidelity_issues` y no se publica.
 4. **Trazabilidad**: cada noticia registra `model_id` y `prompt_version`.
 
 ### Extensibilidad
@@ -275,8 +281,7 @@ Siempre se usan las últimas versiones estables, fijadas en los lockfiles y en l
 ```
 config/      fuentes (sources.yaml)
 pipeline/    código Python de las Lambdas (ingesta, resumen, fidelidad), tests, build y evaluación
-site/        sitio estático (Astro)
-scripts/     export de datos para el sitio
+site/        sitio estático (Astro + Pagefind) y datos de ejemplo para CI
 infra/       OpenTofu: bootstrap/, modules/, envs/prod/
 docs/        diagrama de arquitectura (diagrams.net) y ADRs
 assets/      imágenes del README (capturas, diagrama exportado)
@@ -327,6 +332,23 @@ uv run python scripts/eval_summaries.py --limit 15
 ```
 
 Con Bedrock: `--provider bedrock --profile <perfil>`.
+
+### Desarrollo del sitio
+Requiere Node.js 26 LTS (`site/.nvmrc`). Para trabajar con las noticias reales, primero se exportan desde DynamoDB:
+
+```sh
+cd pipeline
+uv run python scripts/export_news.py --profile <perfil>
+cd ../site
+npm ci
+npm run check
+npm run build
+npm run preview
+```
+
+`npm run build` corre `astro build` y después indexa `dist/` con Pagefind, así que la búsqueda solo funciona en el build (`npm run preview`), no en `npm run dev`. Sin acceso a AWS, `cp fixtures/news.json data/news.json` usa 8 noticias de ejemplo; es lo que hace el workflow `site` en cada PR, que además corre `npm audit` y comprueba que se generó una página por noticia.
+
+`css-what` está forzado a 8.1.0 con `overrides` en `package.json`: `svgo` (dependencia de Astro) todavía pide la 7.x, que tiene vulnerabilidades moderadas. El sitio no optimiza SVG en el build, así que el cambio no lo afecta.
 
 **Etiquetas:** todos los recursos de AWS llevan `project`, `brand`, `env`, `stack`, `managed-by`, `repository` e `iac-path`, más `component` y `visibility` según el recurso. Las keys van en minúsculas y con guion medio.
 

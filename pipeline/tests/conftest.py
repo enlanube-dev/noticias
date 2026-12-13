@@ -16,12 +16,14 @@ NOW = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
 
 WHATS_NEW = Source(
     id="aws-whats-new",
+    name="AWS What's New",
     provider="aws",
     adapter="aws_whats_new",
     url="https://aws.amazon.com/about-aws/whats-new/recent/feed/",
 )
 NEWS_BLOG = Source(
     id="aws-news-blog",
+    name="AWS News Blog",
     provider="aws",
     adapter="rss",
     url="https://aws.amazon.com/blogs/aws/feed/",

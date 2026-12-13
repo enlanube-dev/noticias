@@ -24,7 +24,7 @@ build/
 node_modules/
 site/dist/
 site/.astro/
-site/src/data/news.json
+site/data/
 
 reports/
 

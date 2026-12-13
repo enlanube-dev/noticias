@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -98,3 +99,28 @@ def test_save_result_only_once(repo: NewsRepository, rds_item: Item) -> None:
     }
     assert repo.save_result(rds_item.id, **arguments) is True
     assert repo.save_result(rds_item.id, **arguments) is False
+
+
+def test_list_published_is_newest_first(repo: NewsRepository, rds_item: Item) -> None:
+    older = replace(
+        rds_item,
+        url="https://aws.amazon.com/about-aws/whats-new/2026/12/older/",
+        published_at=rds_item.published_at - timedelta(days=2),
+    )
+    hidden = replace(rds_item, url="https://aws.amazon.com/about-aws/whats-new/2026/12/hidden/")
+    for item, status in (
+        (older, Status.PUBLISHED),
+        (rds_item, Status.PUBLISHED),
+        (hidden, Status.NEEDS_REVIEW),
+    ):
+        repo.put_new(item, NOW)
+        repo.save_result(
+            item.id,
+            status=status,
+            summary=SUMMARY,
+            issues=[],
+            model_id="m",
+            prompt_version="v3",
+            now=NOW,
+        )
+    assert [record["id"] for record in repo.list_published()] == [rds_item.id, older.id]

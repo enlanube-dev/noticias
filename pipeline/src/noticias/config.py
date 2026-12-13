@@ -7,7 +7,7 @@ from noticias.models import Source
 from noticias.sources import ADAPTERS
 
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-FIELDS = ("id", "provider", "adapter", "url")
+FIELDS = ("id", "name", "provider", "adapter", "url")
 
 
 class ConfigError(ValueError):

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    rect { fill: #006d77; }
+    text { fill: #f2f5f8; }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #5cc8d0; }
+      text { fill: #0f1720; }
+    }
+  </style>
+  <rect width="32" height="32" rx="7" />
+  <text x="16" y="23" font-family="system-ui, sans-serif" font-size="20" font-weight="800" text-anchor="middle">n</text>
+</svg>

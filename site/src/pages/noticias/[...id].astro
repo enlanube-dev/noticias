@@ -1,0 +1,110 @@
+---
+import type { GetStaticPaths } from "astro";
+import Riel from "../../components/Riel.astro";
+import Base from "../../layouts/Base.astro";
+import {
+  extracto,
+  type Noticia,
+  nombreProveedor,
+  partesFecha,
+  todasLasNoticias,
+} from "../../lib/noticias";
+
+export const getStaticPaths = (async () => {
+  const noticias = await todasLasNoticias();
+  return noticias.map((noticia) => ({ params: { id: noticia.id }, props: { noticia } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  noticia: Noticia;
+}
+
+const { noticia } = Astro.props;
+const datos = noticia.data;
+const fecha = partesFecha(datos.published_at);
+const proveedor = nombreProveedor(datos.provider);
+---
+
+<Base
+  title={datos.title}
+  description={extracto(datos.summary, 160)}
+  type="article"
+  publishedAt={datos.published_at}
+>
+  <div class="articulo">
+    <Riel fecha={datos.published_at} nivel="p" />
+    <article data-pagefind-body>
+      <h1 data-pagefind-meta="title">{datos.title}</h1>
+      <p class="articulo-original">
+        Título original: <cite lang="en">{datos.title_en}</cite>
+      </p>
+      <p class="articulo-resumen">{datos.summary}</p>
+
+      {
+        datos.key_points.length > 0 && (
+          <section aria-labelledby="puntos">
+            <h2 id="puntos">Puntos clave</h2>
+            <ul class="puntos">
+              {datos.key_points.map((punto) => (
+                <li>{punto}</li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
+
+      <dl class="ficha">
+        {
+          datos.services.length > 0 && (
+            <div>
+              <dt>Servicios</dt>
+              <dd>
+                <ul class="en-linea" lang="en">
+                  {datos.services.map((servicio) => (
+                    <li>{servicio}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )
+        }
+        {
+          datos.regions.length > 0 && (
+            <div>
+              <dt>Regiones</dt>
+              <dd>
+                <ul class="regiones" lang="en">
+                  {datos.regions.map((region) => (
+                    <li>
+                      {region.name} <span class="region-codigo">{region.code}</span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )
+        }
+        <div>
+          <dt>Fuente</dt>
+          <dd>{datos.source_name}, {proveedor}</dd>
+        </div>
+        <div>
+          <dt>Publicado</dt>
+          <dd><time datetime={datos.published_at.toISOString()}>{fecha.completa}</time></dd>
+        </div>
+      </dl>
+
+      <p class="articulo-fuente" data-pagefind-ignore>
+        <a href={datos.url} hreflang="en" rel="external">Leer el anuncio original en inglés</a>
+      </p>
+
+      <aside class="aviso" data-pagefind-ignore>
+        <p>
+          Este resumen lo escribió un modelo de lenguaje ({datos.model_id}, instrucciones {datos.prompt_version})
+          a partir del anuncio oficial, y pasó una verificación automática de regiones, cifras y
+          servicios. Si algo no coincide, vale lo que dice la fuente.
+        </p>
+      </aside>
+    </article>
+  </div>
+</Base>

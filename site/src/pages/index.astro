@@ -1,0 +1,22 @@
+---
+import Listado from "../components/Listado.astro";
+import Base from "../layouts/Base.astro";
+import { paginar, todasLasNoticias } from "../lib/noticias";
+
+const [primera] = paginar(await todasLasNoticias());
+---
+
+<Base
+  title="Noticias en la nube"
+  description="Los anuncios oficiales de los proveedores cloud, resumidos en español y con el enlace a la fuente."
+  current="portada"
+>
+  <div class="portada">
+    <h1>Lo nuevo en la nube, en español</h1>
+    <p>
+      Los anuncios oficiales de AWS, resumidos sin agregar nada que no diga la fuente y con el
+      enlace al original. Se actualiza cada hora.
+    </p>
+  </div>
+  {primera && <Listado pagina={primera} base="/" />}
+</Base>

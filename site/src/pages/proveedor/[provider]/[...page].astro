@@ -1,0 +1,37 @@
+---
+import type { GetStaticPaths } from "astro";
+import Listado from "../../../components/Listado.astro";
+import Base from "../../../layouts/Base.astro";
+import { nombreProveedor, type Pagina, paginar, todasLasNoticias } from "../../../lib/noticias";
+
+export const getStaticPaths = (async () => {
+  const noticias = await todasLasNoticias();
+  const proveedores = [...new Set(noticias.map((noticia) => noticia.data.provider))];
+  return proveedores.flatMap((provider) =>
+    paginar(noticias.filter((noticia) => noticia.data.provider === provider)).map((pagina) => ({
+      params: { provider, page: pagina.numero === 1 ? undefined : `pagina/${pagina.numero}` },
+      props: { pagina, provider },
+    })),
+  );
+}) satisfies GetStaticPaths;
+
+interface Props {
+  pagina: Pagina;
+  provider: string;
+}
+
+const { pagina, provider } = Astro.props;
+const nombre = nombreProveedor(provider);
+const titulo = pagina.numero === 1 ? `Noticias de ${nombre}` : `Noticias de ${nombre}, página ${pagina.numero}`;
+---
+
+<Base
+  title={titulo}
+  description={`Los anuncios oficiales de ${nombre}, resumidos en español y con el enlace a la fuente.`}
+  current="proveedor"
+>
+  <div class="portada portada-breve">
+    <h1>Noticias de {nombre}</h1>
+  </div>
+  <Listado pagina={pagina} base={`/proveedor/${provider}/`} />
+</Base>
