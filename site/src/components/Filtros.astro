@@ -13,6 +13,7 @@ interface Props {
 const { temas, proveedores, tema, proveedor } = Astro.props;
 const todas = tema === undefined && proveedor === undefined;
 const actual = (activo: boolean) => (activo ? "page" : undefined);
+const noticias = (total: number) => (total === 1 ? "1 noticia" : `${total} noticias`);
 ---
 
 <div class="filtros">
@@ -29,8 +30,8 @@ const actual = (activo: boolean) => (activo ? "page" : undefined);
               style={`--c: ${item.color}`}
             >
               <IconoTema clave={item.clave} />
-              {item.corto}
-              <span class="oculto">({total} noticias)</span>
+              {item.nombre}
+              <span class="oculto">({noticias(total)})</span>
             </a>
           </li>
         ))
@@ -50,7 +51,7 @@ const actual = (activo: boolean) => (activo ? "page" : undefined);
             >
               <span class="punto" aria-hidden="true" />
               {item.nombre}
-              <span class="oculto">({total} noticias)</span>
+              <span class="oculto">({noticias(total)})</span>
             </a>
           </li>
         ))
