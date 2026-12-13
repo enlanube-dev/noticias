@@ -71,6 +71,17 @@ variable "max_age_days" {
   default     = 7
 }
 
+variable "max_new_per_source" {
+  description = "Máximo de noticias nuevas que la ingesta guarda por fuente en cada ejecución."
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.max_new_per_source >= 1 && var.max_new_per_source == floor(var.max_new_per_source)
+    error_message = "max_new_per_source tiene que ser un entero mayor o igual a 1."
+  }
+}
+
 variable "log_retention_days" {
   description = "Retención de los logs de las Lambdas."
   type        = number

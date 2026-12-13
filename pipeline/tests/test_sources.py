@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from email.message import Message
+from io import BytesIO
 from typing import Any
 from urllib.error import HTTPError
+from urllib.request import Request
 
 import pytest
 
@@ -108,3 +110,36 @@ def test_fetch_rejects_large_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_fetch_requires_https() -> None:
     with pytest.raises(ValueError, match="https"):
         fetch("http://aws.amazon.com/feed", FeedState())
+
+
+def test_adapter_skips_links_to_other_hosts() -> None:
+    feed = (
+        b'<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>'
+        b"<item><title>Otro</title><link>https://evil.example/a</link><description>x</description>"
+        b"<pubDate>Fri, 11 Dec 2026 10:00:00 GMT</pubDate></item>"
+        b"<item><title>Userinfo</title><link>https://aws.amazon.com@evil.example/b</link>"
+        b"<description>x</description><pubDate>Fri, 11 Dec 2026 10:00:00 GMT</pubDate></item>"
+        b"<item><title>Ok</title><link>https://aws.amazon.com/blogs/aws/c/</link>"
+        b"<description>x</description><pubDate>Fri, 11 Dec 2026 10:00:00 GMT</pubDate></item>"
+        b"</channel></rss>"
+    )
+    items = get_adapter("rss").parse(NEWS_BLOG, feed)
+    assert [item.title_en for item in items] == ["Ok"]
+
+
+@pytest.mark.parametrize("target", ["http://aws.amazon.com/feed", "ftp://aws.amazon.com/feed"])
+def test_redirects_must_stay_on_https(target: str) -> None:
+    handler = http.HttpsOnlyRedirectHandler()
+    request = Request("https://aws.amazon.com/feed")
+    with pytest.raises(http.InsecureRedirectError):
+        handler.redirect_request(request, BytesIO(), 301, "Moved", Message(), target)
+
+
+def test_redirects_to_https_are_followed() -> None:
+    handler = http.HttpsOnlyRedirectHandler()
+    request = Request("https://aws.amazon.com/feed")
+    redirected = handler.redirect_request(
+        request, BytesIO(), 301, "Moved", Message(), "https://aws.amazon.com/feed/"
+    )
+    assert redirected is not None
+    assert redirected.full_url == "https://aws.amazon.com/feed/"

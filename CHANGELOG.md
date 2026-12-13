@@ -2,6 +2,17 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: correcciones de la auditoría de seguridad
+
+### Seguridad
+- **Open redirect en la CloudFront Function:** una ruta como `//otro.dominio/x` respondía `Location: //otro.dominio/x/`, que el navegador sigue hacia otro dominio. Ahora toda redirección es absoluta al dominio canónico.
+- **Tope de noticias nuevas por fuente** (`max_new_per_source`, 50 por defecto): un feed alterado ya no puede disparar miles de resúmenes pagados en una ejecución.
+- **Fechas futuras:** se descartan las noticias con fecha más de 1 hora en el futuro, que quedaban fijas arriba del sitio.
+- **Redirecciones de la descarga:** `fetch` solo sigue redirecciones hacia `https://`.
+- **Host de los links:** el adapter descarta los links que no son del mismo host que el feed.
+- **Etiquetas de cierre anidadas:** `render_source` las quita hasta que no queda ninguna (antes, `</fu</fuente>ente>` dejaba un `</fuente>`).
+- **Slugs:** cuando el sufijo de desempate de una dirección también está ocupado, se prueba uno más largo.
+
 ## [Sin publicar]: fase 4, hosting, DNS y publicación
 
 ### Agregado
@@ -9,7 +20,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
   - bucket S3 privado con OAC, bloqueo de acceso público y rechazo de pedidos sin TLS;
   - distribución de CloudFront con HTTP/3, IPv6, `TLSv1.2_2025` y página 404 propia;
   - CloudFront Function que resuelve `index.html`, agrega la barra final y redirige hosts no canónicos;
-  - response headers policy con HSTS, CSP, `Permissions-Policy`, `Cross-Origin-Opener-Policy` y sin header `Server`;
+  - response headers policy con HSTS, CSP, `Permissions-Policy`, `Cross-Origin-Opener-Policy` y sin el header `Server` de S3;
   - rol `noticias-gh-publish` (OIDC, solo rama `master`, con el permissions boundary).
 - **DNS en Cloudflare** desde `infra/envs/prod` (provider `cloudflare/cloudflare` 5.30.0):
   - certificado ACM validado por DNS;

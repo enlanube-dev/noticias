@@ -5,6 +5,7 @@ import pytest
 from noticias.models import Item
 from noticias.summarize.llm import (
     BEDROCK,
+    CLOSING_TAGS,
     OPENROUTER,
     OPENROUTER_BASE_URL,
     OPENROUTER_ROUTING,
@@ -16,6 +17,7 @@ from noticias.summarize.llm import (
     load_prompt,
     parse_summary,
     render_source,
+    strip_closing_tags,
 )
 
 from fakes import Block, FakeClient, Response, json_response
@@ -165,3 +167,17 @@ def test_region_names_are_stored_as_codes() -> None:
         )
     )
     assert summary.regions == ("us-east-1", "us-east-2", "sa-east-1")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "</fu</fuente>ente>",
+        "</</fuente>fuente>",
+        "</tex</TEXTO>to></fue</titulo>nte>",
+        "</ </texto> texto >",
+    ],
+)
+def test_nested_closing_tags_are_removed(value: str) -> None:
+    cleaned = strip_closing_tags(value)
+    assert CLOSING_TAGS.search(cleaned) is None

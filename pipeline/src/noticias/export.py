@@ -10,6 +10,7 @@ from noticias.regions import region_labels, to_codes
 SLUG_INVALID = re.compile(r"[^a-z0-9]+")
 SLUG_MAX = 80
 SUFFIXES = (".html", ".htm")
+SUFFIX_SIZES = (8, 16, 64)
 
 
 class ExportError(ValueError):
@@ -30,9 +31,11 @@ def _published_at(record: Mapping[str, Any]) -> datetime:
 def _path(record: Mapping[str, Any], taken: set[str]) -> str:
     published = _published_at(record)
     slug = source_slug(record["url"]) or record["id"][:12]
-    path = f"{published:%Y/%m}/{slug}"
-    if path in taken:
-        path = f"{path}-{record['id'][:8]}"
+    base = f"{published:%Y/%m}/{slug}"
+    candidates = (base, *(f"{base}-{record['id'][:size]}" for size in SUFFIX_SIZES))
+    path = next((candidate for candidate in candidates if candidate not in taken), None)
+    if path is None:
+        raise ExportError(f"no hay una dirección libre para {record['id']}")
     taken.add(path)
     return path
 

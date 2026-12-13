@@ -181,6 +181,12 @@ sequenceDiagram
   - `rss`, genérico: usa el contenido completo (`content:encoded`) si existe y, si no, la descripción. Lo usa el AWS News Blog.
   - `aws_whats_new`: usa la descripción y toma los servicios de las categorías `general:products/...`.
 - Solo ingesta noticias de los últimos 7 días (`MAX_AGE_DAYS`). Si una fuente falla, las demás siguen; la ejecución falla solo si fallan todas.
+- **Límites ante un feed alterado:**
+  - guarda como máximo 50 noticias nuevas por fuente y ejecución (`max_new_per_source`, `MAX_NEW_PER_SOURCE`), las más recientes primero; el resto entra en las ejecuciones siguientes. Cada noticia nueva es una llamada pagada al modelo, así que el tope acota el gasto;
+  - descarta las noticias con fecha más de 1 hora en el futuro; entran solas cuando llega su fecha, si siguen en el feed;
+  - solo acepta links `https://` del mismo host que el feed;
+  - la descarga sigue redirecciones solo hacia `https://` y corta la respuesta en 5 MB.
+  - El reporte de cada fuente cuenta las noticias descartadas por tope (`capped`) y por fecha futura (`future`).
 - Deduplica con un `PutItem` condicional sobre `id = sha256(url canónica)`. Si el ítem ya existe, no se escribe nada y tampoco se dispara el stream.
 - Usa `ETag` y `If-Modified-Since` para no descargar feeds que no cambiaron.
 
@@ -226,12 +232,12 @@ sequenceDiagram
 - **CloudFront Function** (`viewer-request`):
   - un host distinto del canónico responde 301 a `https://noticias.enlanube.dev`;
   - una ruta que termina en `/` sirve su `index.html`;
-  - una ruta sin extensión responde 301 a la misma ruta con barra final, conservando el query string.
+  - una ruta sin extensión responde 301 a la misma ruta con barra final, conservando el query string. El `Location` siempre es absoluto (`https://noticias.enlanube.dev/...`), así una ruta como `//otro.dominio/x` no puede redirigir fuera del sitio.
 - **Headers de seguridad** (response headers policy):
   - HSTS de 2 años con subdominios;
   - CSP con `default-src 'self'`. Pagefind necesita `'wasm-unsafe-eval'` en `script-src` y `worker-src 'self'`, y la API de fuentes de Astro inyecta un `<style>`, de ahí `'unsafe-inline'` solo en `style-src`;
   - `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` y `Cross-Origin-Opener-Policy`;
-  - se quita el header `Server`.
+  - se quita el header `Server: AmazonS3` del origen (CloudFront agrega el suyo, `Server: CloudFront`, y no se puede quitar).
 - **Caché:** los assets con hash (`/_astro/`) van con `max-age` de un año e `immutable`. Las páginas van con 5 minutos en el navegador y un año en CloudFront, que se invalida completo (`/*`) en cada publicación.
 - **Certificado ACM** en `us-east-1`, validado por DNS con registros que OpenTofu crea en Cloudflare.
 - **Cloudflare** (`enlanube.dev`):
