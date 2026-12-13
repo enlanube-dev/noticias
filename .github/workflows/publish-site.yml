@@ -1,0 +1,146 @@
+name: publish-site
+
+on:
+  schedule:
+    - cron: "15 * * * *"
+  push:
+    branches: [master]
+    paths:
+      - "site/**"
+      - "config/sources.yaml"
+      - "pipeline/src/noticias/export.py"
+      - "pipeline/scripts/export_news.py"
+      - ".github/workflows/publish-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.13.15"
+  PYTHON_VERSION: "3.15"
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  TABLE: noticias
+  BUCKET: ${{ vars.SITE_BUCKET }}
+  DISTRIBUTION_ID: ${{ vars.SITE_DISTRIBUTION_ID }}
+  MARKER_KEY: .publish/last-change
+  CACHE_IMMUTABLE: "public, max-age=31536000, immutable"
+  CACHE_PAGES: "public, max-age=300, s-maxage=31536000"
+
+jobs:
+  publish:
+    name: publish
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PUBLISH_ROLE_ARN }}
+          role-session-name: gha-publish-site-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: cambios
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          current="$(aws dynamodb get-item \
+            --table-name "$TABLE" \
+            --key '{"id": {"S": "META#last_change"}}' \
+            --projection-expression changed_at \
+            --query 'Item.changed_at.S' --output text)"
+          published="$(aws s3 cp "s3://$BUCKET/$MARKER_KEY" - 2>/dev/null || true)"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "schedule" ] && [ "$current" = "$published" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Sin cambios desde la última publicación ($published)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.changes.outputs.publish == 'true'
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: pipeline
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: exportar
+        if: steps.changes.outputs.publish == 'true'
+        working-directory: pipeline
+        run: |
+          uv sync --locked --no-dev
+          uv run --no-sync python scripts/export_news.py --table "$TABLE" --region "$AWS_REGION"
+
+      - uses: actions/setup-node@v7.2.0
+        if: steps.changes.outputs.publish == 'true'
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: build
+        if: steps.changes.outputs.publish == 'true'
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          test -f dist/index.html
+          test -f dist/pagefind/pagefind-component-ui.js
+
+      - name: subir
+        if: steps.changes.outputs.publish == 'true'
+        working-directory: site
+        run: |
+          aws s3 sync dist/_astro "s3://$BUCKET/_astro" \
+            --cache-control "$CACHE_IMMUTABLE" --no-progress --only-show-errors
+          aws s3 sync dist "s3://$BUCKET" \
+            --exclude "_astro/*" --exclude ".publish/*" \
+            --cache-control "$CACHE_PAGES" --delete --no-progress --only-show-errors
+
+      - name: invalidar
+        if: steps.changes.outputs.publish == 'true'
+        run: |
+          id="$(aws cloudfront create-invalidation \
+            --distribution-id "$DISTRIBUTION_ID" \
+            --paths '/*' \
+            --query Invalidation.Id --output text)"
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+
+      - name: limpiar
+        if: steps.changes.outputs.publish == 'true'
+        working-directory: site
+        run: |
+          aws s3 sync dist/_astro "s3://$BUCKET/_astro" \
+            --cache-control "$CACHE_IMMUTABLE" --delete --no-progress --only-show-errors
+
+      - name: marcar
+        if: steps.changes.outputs.publish == 'true'
+        env:
+          CURRENT: ${{ steps.changes.outputs.current }}
+        run: |
+          printf '%s' "$CURRENT" | aws s3 cp - "s3://$BUCKET/$MARKER_KEY" \
+            --content-type text/plain --cache-control no-store
+          {
+            echo "## Sitio publicado"
+            echo
+            echo "| Dato | Valor |"
+            echo "|---|---|"
+            echo "| Noticias | $(jq length site/data/news.json) |"
+            echo "| Último cambio | \`$CURRENT\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

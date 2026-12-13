@@ -4,12 +4,15 @@
 [![ci](https://github.com/enlanube-dev/noticias/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/ci.yml)
 [![deploy-pipeline](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml)
 [![site](https://github.com/enlanube-dev/noticias/actions/workflows/site.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/site.yml)
+[![publish-site](https://github.com/enlanube-dev/noticias/actions/workflows/publish-site.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/publish-site.yml)
 [![Python](https://img.shields.io/badge/Python-3.15-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![uv](https://img.shields.io/badge/uv-0.13.15-DE5FE9?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
 [![Astro](https://img.shields.io/badge/Astro-7.5.1-BC52EE?logo=astro&logoColor=white)](https://astro.build)
 [![Node.js](https://img.shields.io/badge/Node.js-26%20LTS-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![OpenTofu](https://img.shields.io/badge/OpenTofu-1.13.11-FFDA18?logo=opentofu&logoColor=black)](https://opentofu.org)
 [![AWS](https://img.shields.io/badge/AWS-serverless-FF9900)](https://aws.amazon.com)
+[![CloudFront](https://img.shields.io/badge/CloudFront-S3%20%2B%20OAC-8C4FFF?logo=amazonwebservices&logoColor=white)](https://aws.amazon.com/cloudfront/)
+[![Cloudflare DNS](https://img.shields.io/badge/Cloudflare-DNS-F38020?logo=cloudflare&logoColor=white)](https://www.cloudflare.com/dns/)
 [![Claude Haiku 5.5](https://img.shields.io/badge/Claude%20Haiku%205.5-OpenRouter-D97757?logo=anthropic&logoColor=white)](https://openrouter.ai/anthropic/claude-haiku-5.5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -17,7 +20,7 @@
 
 🌐 [noticias.enlanube.dev](https://noticias.enlanube.dev) · primer producto de la marca [enlanube](https://enlanube.dev)
 
-> 🚧 En construcción: fase 3 (sitio estático en Astro).
+> 🚧 En construcción: fase 4 (hosting en S3 + CloudFront, DNS en Cloudflare y publicación automática).
 
 ## Qué hace
 1. Lee cada hora las fuentes oficiales. Para empezar: AWS *What's New* y AWS News Blog.
@@ -99,13 +102,15 @@ sequenceDiagram
     GH->>STS: AssumeRoleWithWebIdentity con token OIDC
     STS-->>GH: credenciales temporales de 1 hora
     GH->>DDB: GetItem META#35;last_change
-    alt sin cambios desde el último build
+    GH->>S3: lee la marca de la última publicación
+    alt corrida programada y la marca coincide
         GH->>GH: termina sin publicar
-    else hay noticias nuevas
+    else hay noticias nuevas, push o ejecución manual
         GH->>DDB: Query del índice by_date, solo PUBLISHED
         GH->>GH: export JSON, astro build y Pagefind
-        GH->>S3: s3 sync
-        GH->>CF: invalidación /*
+        GH->>S3: s3 sync de assets y páginas
+        GH->>CF: invalidación /* y espera a que termine
+        GH->>S3: borra assets viejos y guarda la marca nueva
     end
     L->>DNS: noticias.enlanube.dev
     DNS-->>L: CNAME a CloudFront
@@ -214,7 +219,30 @@ sequenceDiagram
 - **Páginas:** portada paginada (20 por página, agrupadas por día), una página por noticia, listado por proveedor (`/proveedor/aws/`), búsqueda (`/buscar/`, con la Component UI de Pagefind; indexa el resumen, los puntos clave, los servicios y las regiones, así que se puede buscar por código como `us-east-1`; es la única página con JavaScript), `/rss.xml` con las últimas 50, `sitemap-index.xml` y 404.
 - **Diseño:** la fecha es el elemento central. Cada día tiene un riel con el número grande que queda fijo mientras se recorren sus noticias. Schibsted Grotesk para títulos e interfaz y Literata para el texto, autohospedadas con la API de fuentes de Astro. Modo claro y oscuro según el sistema, con contraste AA en todas las combinaciones de texto.
 - Cada noticia muestra el título original, los puntos clave, servicios y regiones (nombre oficial y código), el enlace a la fuente y un aviso de que el resumen es automático, con el modelo y la versión del prompt.
-- Se publica en S3 privado detrás de CloudFront con OAC (fase 4).
+
+### Hosting y DNS
+- **S3 privado** (`enlanube-noticias-site-prod`): bloqueo de acceso público, `BucketOwnerEnforced`, cifrado SSE-S3. La bucket policy solo deja leer a la distribución de CloudFront (OAC con SigV4, condicionado por `AWS:SourceArn`) y rechaza todo pedido sin TLS.
+- **CloudFront** con HTTP/2 y HTTP/3, IPv6, `PriceClass_All` (los lectores están sobre todo en Latinoamérica y el free tier cubre el tráfico de cualquier edge) y política TLS `TLSv1.2_2025`. Las respuestas 403 y 404 de S3 se sirven como `/404.html` con código 404.
+- **CloudFront Function** (`viewer-request`):
+  - un host distinto del canónico responde 301 a `https://noticias.enlanube.dev`;
+  - una ruta que termina en `/` sirve su `index.html`;
+  - una ruta sin extensión responde 301 a la misma ruta con barra final, conservando el query string.
+- **Headers de seguridad** (response headers policy):
+  - HSTS de 2 años con subdominios;
+  - CSP con `default-src 'self'`. Pagefind necesita `'wasm-unsafe-eval'` en `script-src` y `worker-src 'self'`, y la API de fuentes de Astro inyecta un `<style>`, de ahí `'unsafe-inline'` solo en `style-src`;
+  - `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` y `Cross-Origin-Opener-Policy`;
+  - se quita el header `Server`.
+- **Caché:** los assets con hash (`/_astro/`) van con `max-age` de un año e `immutable`. Las páginas van con 5 minutos en el navegador y un año en CloudFront, que se invalida completo (`/*`) en cada publicación.
+- **Certificado ACM** en `us-east-1`, validado por DNS con registros que OpenTofu crea en Cloudflare.
+- **Cloudflare** (`enlanube.dev`):
+  - `noticias` es un CNAME a la distribución, sin proxy, para que TLS y caché los maneje CloudFront;
+  - `news` va con proxy a una dirección reservada (`100::`) y una Redirect Rule responde 301 a `https://noticias.enlanube.dev`, conservando la ruta y el query string.
+
+### Publicación (`publish-site`)
+- Corre cada hora a los :15 (después de la ingesta), en cada merge que toca el sitio o el export, y a mano.
+- En las corridas programadas compara `META#last_change` con una marca guardada en el bucket (`.publish/last-change`) y, si no cambió nada, termina sin construir.
+- Exporta las noticias, construye el sitio, sube primero los assets y después las páginas (con `--delete`), invalida `/*` y espera a que la invalidación termine antes de borrar los assets viejos.
+- Usa el rol `noticias-gh-publish`, que solo confía en la rama `master`: lectura de la tabla, escritura en el bucket del sitio e invalidaciones de esa distribución.
 
 ### Fidelidad: "no inventar"
 1. **Prompt versionado** (`prompts/v3.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
@@ -230,7 +258,7 @@ Para agregar una fuente nueva, como Azure Updates o GCP Release Notes, se agrega
 - **Permissions boundary** en todos los roles del producto. CI no puede crear roles sin el boundary ni modificarlo.
 - **State de OpenTofu** en un bucket S3 privado, versionado y cifrado, con lock nativo. La versión vigente nunca expira y nadie puede borrar versiones.
 - **Repo público sin secretos:** nada de state, tfvars ni credenciales en git; el plan viaja cifrado y el account ID se oculta en los logs de Actions.
-- **Bucket del sitio** privado, accesible solo vía OAC. Headers de seguridad (CSP y HSTS) desde CloudFront.
+- **Bucket del sitio** privado, accesible solo vía OAC y solo con TLS. Headers de seguridad (CSP, HSTS y otros) desde CloudFront; detalle en [Hosting y DNS](#hosting-y-dns).
 - **Prompt injection** desde los feeds: el texto RSS se trata como dato, el modelo no tiene herramientas y la verificación de fidelidad filtra la salida.
 - **Excepciones a "sin llaves"**:
   - el provider de Cloudflare usa un API token acotado a la zona `enlanube.dev` (DNS y reglas), guardado como secret de GitHub;
@@ -308,7 +336,26 @@ assets/      imágenes del README (capturas, diagrama exportado)
    ```sh
    aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "recheck"}' respuesta.json
    ```
-8. Las fases siguientes se documentan a medida que se implementan.
+8. **Token de Cloudflare**, antes del primer apply del hosting: en el dashboard de Cloudflare, un API token personalizado con permisos `Zone > DNS > Edit` y `Zone > Single Redirect > Edit`, limitado a la zona `enlanube.dev` y con vencimiento. Se guarda como secret `CLOUDFLARE_API_TOKEN` del repo (lo usan el plan y el apply del workflow `infra`). Para un plan local se exporta sin eco:
+
+   ```sh
+   read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
+   ```
+
+   En Windows (PowerShell), solo para la sesión actual:
+
+   ```powershell
+   $t = Read-Host -AsSecureString "Token de Cloudflare"
+   $env:CLOUDFLARE_API_TOKEN = [Net.NetworkCredential]::new('', $t).Password
+   Remove-Variable t
+   ```
+   Antes del primer apply conviene revisar que la zona no tenga otra regla en la fase `http_request_dynamic_redirect` ni registros CAA que excluyan a Amazon.
+9. **Publicación del sitio:** después del apply, con los outputs de `infra/envs/prod`:
+   - secret `AWS_PUBLISH_ROLE_ARN` del repo, con `publish_role_arn`;
+   - variables `SITE_BUCKET` (`site_bucket`) y `SITE_DISTRIBUTION_ID` (`site_distribution_id`) del repo.
+
+   Después se corre `publish-site` a mano una vez. De ahí en adelante corre solo.
+10. Las fases siguientes se documentan a medida que se implementan.
 
 ### Desarrollo del pipeline
 Requiere [uv](https://docs.astral.sh/uv/) 0.13.15 o superior; uv instala Python 3.15 si no está.
