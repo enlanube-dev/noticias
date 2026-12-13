@@ -229,7 +229,7 @@ sequenceDiagram
   - búsqueda (`/buscar/`) con la Component UI de Pagefind. Indexa el resumen, los puntos clave, los servicios y las regiones, así que se puede buscar por código, por ejemplo `us-east-1`;
   - `/rss.xml` con las últimas 50, `sitemap-index.xml` y una página 404.
 - **Temas y estado:** los datos no traen categoría, así que el sitio la calcula en el build (`site/src/lib/temas.ts`):
-  - busca nombres de servicios en el título original y, si no encuentra ninguno, en la lista de servicios, siguiendo un orden fijo de temas (AI / ML, bases de datos, storage, networking, seguridad, serverless, compute, DevOps);
+  - busca nombres de servicios en el título original y, si no encuentra ninguno, en la lista de servicios, siguiendo un orden fijo de temas (Inteligencia artificial, Bases de datos, Storage, Networking, Seguridad, Serverless, Compute, DevOps). Cada tema tiene un solo nombre en todo el sitio: filtros, insignias, menú y columna lateral;
   - si nada coincide, la noticia queda sin tema; no se le asigna uno a la fuerza;
   - el estado *Disponibilidad general* o *Preview* solo aparece cuando el título original lo dice explícitamente.
 - **Diseño "Cloud Editorial":**

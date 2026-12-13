@@ -436,7 +436,7 @@ svg {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 0;
+  gap: 8px 24px;
   margin-top: 16px;
   padding: 0;
   list-style: none;
@@ -448,15 +448,6 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.hero-meta li + li::before {
-  content: "";
-  width: 3px;
-  height: 3px;
-  margin-inline: 12px;
-  border-radius: 50%;
-  background: var(--border-strong);
 }
 
 .hero-estado {
@@ -500,7 +491,7 @@ svg {
 
 .filtros {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   margin-top: 32px;
   padding-bottom: 16px;
@@ -522,15 +513,15 @@ svg {
 
 .chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0;
   padding: 2px;
   list-style: none;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1225,10 +1216,6 @@ svg {
     gap: 8px 16px;
   }
 
-  .hero-meta li + li::before {
-    display: none;
-  }
-
   .filtros {
     flex-direction: column;
     align-items: stretch;
@@ -1240,6 +1227,12 @@ svg {
   .filtros-proveedores {
     padding-left: 0;
     border-left: 0;
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
 
   .dia {
