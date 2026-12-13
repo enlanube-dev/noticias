@@ -30,6 +30,7 @@ env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
   TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   TFLINT_VERSION: "v0.66.0"
   TF_ENCRYPTION: |
     key_provider "pbkdf2" "plan" {

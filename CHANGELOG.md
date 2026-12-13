@@ -2,6 +2,32 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: fase 4, hosting, DNS y publicación
+
+### Agregado
+- **Módulo `infra/modules/site`:**
+  - bucket S3 privado con OAC, bloqueo de acceso público y rechazo de pedidos sin TLS;
+  - distribución de CloudFront con HTTP/3, IPv6, `TLSv1.2_2025` y página 404 propia;
+  - CloudFront Function que resuelve `index.html`, agrega la barra final y redirige hosts no canónicos;
+  - response headers policy con HSTS, CSP, `Permissions-Policy`, `Cross-Origin-Opener-Policy` y sin header `Server`;
+  - rol `noticias-gh-publish` (OIDC, solo rama `master`, con el permissions boundary).
+- **DNS en Cloudflare** desde `infra/envs/prod` (provider `cloudflare/cloudflare` 5.30.0):
+  - certificado ACM validado por DNS;
+  - CNAME `noticias` a CloudFront;
+  - redirect 301 de `news.enlanube.dev` con una Redirect Rule.
+- **Workflow `publish-site`:** cada hora a los :15, en merges que tocan el sitio y a mano. Publica solo si cambió `META#last_change`, sube a S3 con caché diferenciada, invalida CloudFront y limpia los assets viejos.
+- **Output `table_arn`** del módulo `pipeline`, y outputs `site_url`, `site_bucket`, `site_distribution_id` y `publish_role_arn` en `prod`.
+- **Shields** de `publish-site`, CloudFront y Cloudflare.
+
+### Cambiado
+- **Workflow `infra`:** recibe `CLOUDFLARE_API_TOKEN` para el plan y el apply.
+
+### Decisiones
+- **`PriceClass_All` en lugar de `PriceClass_100`:** los lectores están sobre todo en Latinoamérica, y la clase 100 deja fuera los edges de Sudamérica. El free tier de CloudFront cubre el tráfico esperado en cualquier clase.
+- **CSP sin `'unsafe-inline'` en scripts:** Pagefind solo necesita `'wasm-unsafe-eval'` y `worker-src 'self'`. `'unsafe-inline'` queda solo en estilos, por el `<style>` que inyecta la API de fuentes de Astro.
+- **HSTS sin `preload`** por ahora: `preload` compromete a todo `enlanube.dev` y es difícil de revertir.
+- **`noticias` sin proxy de Cloudflare:** TLS y caché quedan en CloudFront, sin doble caché ni un segundo certificado.
+
 ## [Sin publicar]: fase 3, sitio estático
 
 ### Agregado

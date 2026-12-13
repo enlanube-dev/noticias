@@ -44,3 +44,39 @@ variable "summarize_enabled" {
   type        = bool
   default     = true
 }
+
+variable "github_owner_id" {
+  description = "ID numérico de la organización en GitHub. Forma parte del claim sub inmutable de OIDC."
+  type        = number
+  default     = 367448141
+}
+
+variable "github_repo_id" {
+  description = "ID numérico del repositorio en GitHub. Forma parte del claim sub inmutable de OIDC."
+  type        = number
+  default     = 1491434222
+}
+
+variable "github_default_branch" {
+  description = "Rama desde la que corre el workflow publish-site."
+  type        = string
+  default     = "master"
+}
+
+variable "zone_name" {
+  description = "Zona DNS en Cloudflare."
+  type        = string
+  default     = "enlanube.dev"
+}
+
+variable "site_subdomain" {
+  description = "Subdominio del sitio dentro de zone_name."
+  type        = string
+  default     = "noticias"
+}
+
+variable "redirect_subdomains" {
+  description = "Subdominios que redirigen con 301 al sitio, conservando la ruta."
+  type        = list(string)
+  default     = ["news"]
+}

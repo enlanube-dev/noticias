@@ -3,6 +3,11 @@ output "table_name" {
   value       = aws_dynamodb_table.news.name
 }
 
+output "table_arn" {
+  description = "ARN de la tabla DynamoDB de noticias."
+  value       = aws_dynamodb_table.news.arn
+}
+
 output "function_names" {
   description = "Lambdas del pipeline. El workflow deploy-pipeline publica su código."
   value = {
