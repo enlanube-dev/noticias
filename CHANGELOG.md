@@ -24,7 +24,8 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Favicon:** ahora es el logo de nube de la marca.
 
 ### Decisiones
-- **Sin logos de proveedores:** se usa un distintivo con el color de cada proveedor.
+- **Sin logos de proveedores:** cada proveedor aparece con un ícono de nube y su nombre, en el color del proveedor (naranja para AWS).
+- **Un solo color de acento** (`--accent`) para los íconos e insignias de tema, *Preview* y los estados activos, para no saturar con un color por tema. Además del acento solo quedan el color de cada proveedor y el verde de *Disponibilidad general* y del indicador de actualización.
 - **Sin datos de relleno:** no se muestran proveedores, contadores ni tiempos de lectura que el pipeline no produce.
 - **Búsqueda en una página propia:** el atajo lleva a `/buscar/` en lugar de abrir el modal de Pagefind, que sumaría unos 180 KB de JavaScript a todas las páginas.
 - **`--text-secondary` claro `#5E6E84`** en lugar de `#64748B`, para cumplir AA (4,75:1) sobre `--surface-hover`.

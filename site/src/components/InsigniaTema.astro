@@ -8,6 +8,6 @@ interface Props {
 const { tema } = Astro.props;
 ---
 
-<a class="insignia insignia-tema" href={`/tema/${tema.clave}/`} style={`--c: ${tema.color}`}>
+<a class="insignia insignia-tema" href={`/tema/${tema.clave}/`}>
   {tema.nombre}
 </a>

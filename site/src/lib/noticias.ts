@@ -61,7 +61,11 @@ const FIN_DE_ORACION = /(?<!\b\p{Lu})[.!?](?=\s)/gu;
 
 export function proveedor(clave: string): Proveedor {
   const conocido = PROVEEDORES[clave];
-  return { clave, nombre: conocido?.nombre ?? clave.toUpperCase(), color: conocido?.color ?? COLOR_NEUTRO };
+  return {
+    clave,
+    nombre: conocido?.nombre ?? clave.toUpperCase(),
+    color: conocido?.color ?? COLOR_NEUTRO,
+  };
 }
 
 export function nombreProveedor(clave: string): string {
