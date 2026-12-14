@@ -15,13 +15,21 @@ SPACES = re.compile(r"\s+")
 SUFFIXES = (" region", " regions")
 
 
+def tidy(text: str) -> str:
+    return SPACES.sub(" ", DASHES.sub("-", text.replace("\u00a0", " "))).strip()
+
+
 def normalize(text: str) -> str:
-    return SPACES.sub(" ", DASHES.sub("-", text.replace("\u00a0", " "))).casefold().strip()
+    return tidy(text).casefold()
+
+
+def strip_accents(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
 def fold(text: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", normalize(text))
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
+    return strip_accents(normalize(text))
 
 
 @cache
@@ -43,6 +51,28 @@ def region_names() -> dict[str, str]:
 @cache
 def _codes_by_name() -> dict[str, str]:
     return {name: code for code, name in region_names().items()}
+
+
+@cache
+def _codes_by_shared_name() -> dict[str, tuple[str, ...]]:
+    grouped: dict[str, list[str]] = {}
+    for code, name in region_names().items():
+        grouped.setdefault(name, []).append(code)
+    return {name: tuple(codes) for name, codes in grouped.items()}
+
+
+@cache
+def label_words() -> frozenset[str]:
+    return frozenset(re.findall(r"\w+", " ".join(region_names().values())))
+
+
+def names_in_text(text: str) -> dict[str, tuple[str, ...]]:
+    folded = fold(text)
+    return {
+        region_labels()[codes[0]]: codes
+        for name, codes in _codes_by_shared_name().items()
+        if name_in_text(name, folded)
+    }
 
 
 def _expand(value: str) -> list[str]:

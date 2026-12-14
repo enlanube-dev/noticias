@@ -92,7 +92,7 @@ login, formularios ni API pública: el lector solo hace GET de archivos estátic
 - reached by: P3
 - input: el resumen ya parseado.
 - invariants:
-  - I9 Solo se pasa a `PUBLISHED` si `fidelity.check` no devuelve problemas; regiones, números y servicios tienen que estar en la fuente. Enforced: `pipeline/src/noticias/summarize/fidelity.py` `check`, `pipeline/src/noticias/handlers/summarize.py` `process`, `recheck`.
+  - I9 Solo se pasa a `PUBLISHED` si `fidelity.check` no devuelve problemas; regiones (por código, por nombre oficial o por lugar en español), números (también en palabras en español, comparados por valor) y servicios (con o sin prefijo Amazon/AWS, completos) tienen que estar en la fuente. Enforced: `pipeline/src/noticias/summarize/fidelity.py` `check`, `pipeline/src/noticias/handlers/summarize.py` `process`, `recheck`.
   - I10 El cambio de estado es condicional al estado esperado. Enforced: `pipeline/src/noticias/repo.py` `NewsRepository._update_status`.
 - sinks: el índice `by_date` (lo que se publica) y `META#last_change`.
 

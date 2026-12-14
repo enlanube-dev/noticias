@@ -2,6 +2,21 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: verificación de fidelidad más estricta
+
+### Corregido
+- **Cifras en palabras:** la salida en español ya no puede inventar cantidades escritas en palabras ("cinco regiones", "el doble", "10 mil"). Se convierten a número y se comparan con la fuente.
+- **Decimales:** `1.5` ya no coincide con `15` ni con `5`. Cada número se compara por su valor, con coma o punto como separador decimal o de miles.
+- **Regiones por nombre:** los nombres oficiales de región en la salida ("Europe (Frankfurt)") se verifican igual que los códigos. Los países, zonas y ciudades en español ("Japón", "Bombay") tienen que corresponder a la fuente.
+- **Servicios sin prefijo:** los nombres con forma técnica (`DynamoDB`, `EC2`) y los productos de AWS conocidos (`Aurora`, `Lambda`) se verifican aunque no lleven "Amazon" o "AWS".
+- **Sufijos inventados:** en "Amazon/AWS X", las palabras que siguen al nombre conocido también tienen que estar en la fuente.
+- **Servicios listados:** se buscan como término completo y ya no como subcadena, así que "Amazon RD" no pasa por "Amazon RDS".
+
+### Decisiones
+- **Medición antes de desplegar:** los 53 resúmenes publicados, contra el texto actual de sus feeds, no tienen problemas nuevos. Al agregarles un dato inventado, el chequeo nuevo lo marca en la mayoría de los casos, y el anterior en ninguno salvo el sufijo inventado. Las excepciones son los casos en que la fuente sí traía ese dato.
+- **Palabras con mayúscula en español sin revisar:** los nombres traducidos ("Territorios del Noroeste", "Entorno de Vista Previa") son fieles y se marcaban como inventados. Solo se revisan las palabras con forma técnica y los productos de AWS conocidos.
+- **Sin `uno` ni `una`:** en español también son artículos, así que no se pueden revisar como cifras.
+
 ## [Sin publicar]: rediseño "Cloud Editorial"
 
 ### Agregado
