@@ -11,12 +11,14 @@ REGION = re.compile(
 )
 LIST_SEPARATOR = re.compile(r",\s*(?:and\s+)?|\s+and\s+")
 DASHES = re.compile(r"[\u2010-\u2015\u2212]")
+APOSTROPHES = re.compile(r"[\u2018\u2019\u201b\u2032]")
 SPACES = re.compile(r"\s+")
 SUFFIXES = (" region", " regions")
 
 
 def tidy(text: str) -> str:
-    return SPACES.sub(" ", DASHES.sub("-", text.replace("\u00a0", " "))).strip()
+    text = APOSTROPHES.sub("'", DASHES.sub("-", text.replace("\u00a0", " ")))
+    return SPACES.sub(" ", text).strip()
 
 
 def normalize(text: str) -> str:

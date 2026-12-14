@@ -124,3 +124,97 @@ def test_list_published_is_newest_first(repo: NewsRepository, rds_item: Item) ->
             now=NOW,
         )
     assert [record["id"] for record in repo.list_published()] == [rds_item.id, older.id]
+
+
+def save(repo: NewsRepository, item: Item, status: Status, summary: Summary | None) -> None:
+    repo.put_new(item, NOW)
+    repo.save_result(
+        item.id,
+        status=status,
+        summary=summary,
+        issues=["cifra que no está en la fuente: 5"] if status is Status.NEEDS_REVIEW else [],
+        model_id="m",
+        prompt_version="v3",
+        now=NOW,
+    )
+
+
+def test_approve_publishes_a_reviewed_summary(
+    repo: NewsRepository, table: Any, rds_item: Item
+) -> None:
+    save(repo, rds_item, Status.NEEDS_REVIEW, SUMMARY)
+    later = NOW + timedelta(hours=1)
+    assert repo.approve(rds_item.id, later) is True
+    stored = repo.get(rds_item.id)
+    assert stored is not None
+    assert stored["status"] == Status.PUBLISHED.value
+    assert stored["review"] == "approved"
+    assert stored["fidelity_issues"] == ["cifra que no está en la fuente: 5"]
+    assert [record["id"] for record in by_date(table)] == [rds_item.id]
+    meta = repo.get(META_LAST_CHANGE)
+    assert meta is not None
+    assert meta["changed_at"] == later.isoformat()
+    assert repo.approve(rds_item.id, later) is False
+
+
+def test_approve_needs_a_summary(repo: NewsRepository, table: Any, rds_item: Item) -> None:
+    save(repo, rds_item, Status.NEEDS_REVIEW, None)
+    assert repo.approve(rds_item.id, NOW) is False
+    assert by_date(table) == []
+
+
+def test_discard_hides_from_queue_and_recheck(repo: NewsRepository, rds_item: Item) -> None:
+    other = replace(rds_item, url="https://aws.amazon.com/about-aws/whats-new/2026/12/other/")
+    save(repo, rds_item, Status.NEEDS_REVIEW, SUMMARY)
+    save(repo, other, Status.NEEDS_REVIEW, None)
+    assert repo.discard(rds_item.id, NOW) is True
+    stored = repo.get(rds_item.id)
+    assert stored is not None
+    assert stored["status"] == Status.NEEDS_REVIEW.value
+    assert stored["review"] == "discarded"
+    assert [record["id"] for record in repo.list_review_queue(10)] == [other.id]
+    assert {record["id"] for record in repo.list_review_queue(10, discarded=True)} == {
+        rds_item.id,
+        other.id,
+    }
+    assert repo.list_needs_review(10) == []
+    assert repo.approve(rds_item.id, NOW) is True
+    approved = repo.get(rds_item.id)
+    assert approved is not None
+    assert "discarded_at" not in approved
+
+
+def test_requeue_clears_summary_and_unpublishes(
+    repo: NewsRepository, table: Any, rds_item: Item
+) -> None:
+    save(repo, rds_item, Status.PUBLISHED, SUMMARY)
+    later = NOW + timedelta(hours=2)
+    assert repo.requeue(rds_item.id, later) is True
+    stored = repo.get(rds_item.id)
+    assert stored is not None
+    assert stored["status"] == Status.PENDING.value
+    assert stored["requeued_at"] == later.isoformat()
+    for field in ("feed", "title_es", "summary_es", "key_points", "fidelity_issues"):
+        assert field not in stored
+    assert stored["source_text"] == rds_item.source_text
+    assert by_date(table) == []
+    meta = repo.get(META_LAST_CHANGE)
+    assert meta is not None
+    assert meta["changed_at"] == later.isoformat()
+    assert [record["id"] for record in repo.list_pending(later, 10)] == [rds_item.id]
+    assert repo.requeue(rds_item.id, later) is False
+
+
+def test_requeue_from_review_does_not_touch_last_change(
+    repo: NewsRepository, rds_item: Item
+) -> None:
+    save(repo, rds_item, Status.NEEDS_REVIEW, SUMMARY)
+    assert repo.requeue(rds_item.id, NOW) is True
+    assert repo.get(META_LAST_CHANGE) is None
+
+
+def test_find_by_prefix(repo: NewsRepository, rds_item: Item) -> None:
+    save(repo, rds_item, Status.PUBLISHED, SUMMARY)
+    repo.save_feed_state("aws-whats-new", FeedState(etag="x"), NOW)
+    assert [record["id"] for record in repo.find_by_prefix(rds_item.id[:8])] == [rds_item.id]
+    assert repo.find_by_prefix("SOURCE#") == []

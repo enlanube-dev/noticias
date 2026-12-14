@@ -8,7 +8,7 @@ from anthropic import Anthropic, AnthropicBedrockMantle
 from noticias.models import Item, Summary
 from noticias.regions import to_codes
 
-PROMPT_VERSION = "v3"
+PROMPT_VERSION = "v4"
 OPENROUTER = "openrouter"
 BEDROCK = "bedrock"
 PROVIDERS = (OPENROUTER, BEDROCK)

@@ -157,6 +157,20 @@ def test_region_name_written_for_a_code_in_source_is_accepted(rds_item: Item) ->
     assert check(summary, rds_item) == []
 
 
+@pytest.mark.parametrize(
+    ("source_text", "service"),
+    [
+        ("New Graviton5-based instances provide more performance.", "Graviton5"),
+        ("Keep an eye on the What\u2019s New with AWS page.", "What's New with AWS"),
+    ],
+)
+def test_listed_service_in_compound_or_curly_quotes_is_accepted(
+    rds_item: Item, source_text: str, service: str
+) -> None:
+    item = replace(rds_item, source_text=f"{rds_item.source_text}\n{source_text}")
+    assert check(replace(CLEAN, services=(service,)), item) == []
+
+
 def test_service_suffix_in_spanish_is_accepted(rds_item: Item) -> None:
     summary = replace(CLEAN, summary_es="Amazon RDS para SQL Server Ahora copia snapshots.")
     assert check(summary, rds_item) == []

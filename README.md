@@ -214,6 +214,7 @@ sequenceDiagram
 | `title_es`, `summary_es`, `key_points`, `services`, `regions` | salida del LLM |
 | `status` | `PENDING` · `PUBLISHED` · `NEEDS_REVIEW` |
 | `model_id`, `prompt_version`, `fidelity_issues` | trazabilidad |
+| `review`, `reviewed_at`, `discarded_at`, `requeued_at` | revisión manual (`approved` o `discarded`) |
 
 - GSI `by_date`: (`feed` = "ALL", `published_at`), para listar en orden cronológico. `feed` solo se escribe al publicar, así que el índice contiene únicamente noticias `PUBLISHED`.
 - Ítem `META#last_change`: indica que hay algo nuevo para publicar.
@@ -270,15 +271,16 @@ sequenceDiagram
 - Usa el rol `noticias-gh-publish`, que solo confía en la rama `master`: lectura de la tabla, escritura en el bucket del sitio e invalidaciones de esa distribución.
 
 ### Fidelidad: "no inventar"
-1. **Prompt versionado** (`prompts/v3.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos.
+1. **Prompt versionado** (`prompts/v4.md`; cada versión queda en el repo): pide usar solo el texto de la fuente, omitir lo que no esté (sin completar), y dejar sin traducir los nombres de servicios, regiones y términos técnicos. El título siempre va en español, aunque empiece con el nombre de un servicio.
 2. **Salida estructurada** con un esquema JSON.
 3. **Verificación determinista** (`fidelity.py`): lo que el resumen afirma tiene que estar en la fuente. Si algo no está, la noticia queda en `NEEDS_REVIEW` con el detalle en `fidelity_issues` y no se publica.
    - **Regiones:** cada código de región y cada nombre oficial de región de la salida, como lo publica `botocore`. Un código también vale si la fuente trae su nombre ("ap-northeast-1" = "Asia Pacific (Tokyo)"), incluso agrupado por zona ("US East (N. Virginia, Ohio)") y sin importar los acentos ("São Paulo" = "Sao Paulo"). Los países, zonas y ciudades escritos en español ("Japón", "Europa", "Bombay") tienen que corresponder a un nombre, una ciudad o una región de la fuente.
    - **Cifras:** cada número, también los escritos en palabras en español ("cinco", "doce", "el doble", "10 mil"). Se compara su valor: `99,95` = `99.95` y `1.000` = `1,000`, pero `1.5` no es `15` ni `5`. En la fuente valen las formas en palabras en inglés (`three` = `3`, `both` = `2`, `1.5 million` = `1,5 millones`). El `uno` y el `una` no se revisan, porque en español también son artículos.
    - **Servicios y nombres:** cada nombre "Amazon/AWS X", completo: si el comienzo está en la fuente, las palabras que siguen también tienen que estar ("Amazon Bedrock Quantum Edition" se marca). También cada nombre con forma técnica (`DynamoDB`, `EC2`, `IAM`) y cada palabra con mayúscula que sea un producto de AWS conocido (los servicios de `botocore` y una lista corta como Aurora o Fargate), aunque no lleve prefijo. Se acepta el plural de la fuente ("AWS SDK" = "AWS SDKs") y las siglas en español (`IA` = `AI`, `EE. UU.` = `US`). Las palabras en español con mayúscula, como un nombre traducido ("Entorno de Vista Previa"), no se revisan.
-   - **Listas:** cada entrada de `servicios` tiene que aparecer como término completo en la fuente (sin cortar palabras) y cada entrada de `regiones`, como código o nombre. Antes de verificar, la lista `regiones` se normaliza a códigos: si el modelo devuelve nombres, se convierten con la misma tabla, y lo que no es una región concreta ("AWS GovCloud (US)") se descarta.
+   - **Listas:** cada entrada de `servicios` tiene que aparecer como término completo en la fuente (sin cortar palabras, aunque vale dentro de un compuesto con guion como "Graviton5-based") y cada entrada de `regiones`, como código o nombre. Antes de verificar, la lista `regiones` se normaliza a códigos: si el modelo devuelve nombres, se convierten con la misma tabla, y lo que no es una región concreta ("AWS GovCloud (US)") se descarta.
    - **Título:** se marca un título que quedó igual al original en inglés.
 4. **Trazabilidad**: cada noticia registra `model_id` y `prompt_version`.
+5. **Revisión manual** (`scripts/review.py`): lo que queda en `NEEDS_REVIEW` no se publica hasta que alguien lo revisa. Ver [Revisión de noticias retenidas](#revisión-de-noticias-retenidas).
 
 ### Extensibilidad
 Para agregar una fuente nueva, como Azure Updates o GCP Release Notes, se agrega una entrada en `config/sources.yaml`. Solo hace falta un adapter nuevo si el feed tiene particularidades. El resto del pipeline y el sitio no cambian.
@@ -408,7 +410,25 @@ read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
 uv run python scripts/eval_summaries.py --limit 15
 ```
 
+Para incluir siempre una noticia puntual, como un caso que falló en producción, se agrega `--url <url de la fuente>` (repetible). La noticia tiene que seguir en el feed.
+
 Con Bedrock: `--provider bedrock --profile <perfil>`.
+
+### Revisión de noticias retenidas
+`scripts/review.py` lee y cambia la tabla con las credenciales locales (`--profile`). Cada noticia se nombra por su id, por un prefijo de al menos 6 caracteres o por la URL de la fuente. Las acciones que cambian algo muestran la noticia y piden confirmación (`--yes` la omite).
+
+```sh
+cd pipeline
+uv run python scripts/review.py --profile <perfil> list                # cola, con los problemas de cada una
+uv run python scripts/review.py --profile <perfil> show <id>           # resumen, problemas y texto de la fuente
+uv run python scripts/review.py --profile <perfil> approve <id>        # publica el resumen tal como está
+uv run python scripts/review.py --profile <perfil> requeue <id> --now  # borra el resumen y lo vuelve a pedir
+uv run python scripts/review.py --profile <perfil> discard <id>        # la saca de la cola sin publicarla
+```
+
+- **`approve`:** solo para una noticia en revisión que tenga resumen. Queda `PUBLISHED` con `review = approved`, conserva sus `fidelity_issues` como registro y el sitio la toma en la próxima corrida de `publish-site`.
+- **`requeue`:** vale para una noticia en revisión o ya publicada. Borra el resumen y la deja `PENDING`; si estaba publicada, sale del sitio hasta que el nuevo resumen pase la verificación. La resume el barrido diario o, con `--now`, un barrido invocado en el momento (paga una llamada al modelo por cada noticia pendiente).
+- **`discard`:** la noticia sigue en `NEEDS_REVIEW` pero sale de la cola y `recheck` ya no la revalida. `list --all` la muestra, y un `approve` posterior la publica igual.
 
 ### Desarrollo del sitio
 Requiere Node.js 26 LTS (`site/.nvmrc`). Para trabajar con las noticias reales, primero se exportan desde DynamoDB:

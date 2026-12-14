@@ -37,7 +37,7 @@ def test_request_shape(rds_item: Item) -> None:
     summary = summarizer.summarize(rds_item)
     call = client.messages.calls[0]
     assert call["model"] == "anthropic.claude-haiku-5-5"
-    assert call["system"] == load_prompt("v3")
+    assert call["system"] == load_prompt("v4")
     assert call["output_config"] == {
         "effort": "low",
         "format": {"type": "json_schema", "schema": SUMMARY_SCHEMA},
@@ -48,7 +48,7 @@ def test_request_shape(rds_item: Item) -> None:
     assert rds_item.title_en in call["messages"][0]["content"]
     assert summary.summary_es == "Amazon RDS for SQL Server admite backups."
     assert summary.key_points == ("Hasta 256 TiB.",)
-    assert summarizer.prompt_version == "v3"
+    assert summarizer.prompt_version == "v4"
 
 
 def test_schema_is_strict() -> None:
@@ -152,6 +152,14 @@ def test_prompt_v3_limits_lists_to_verifiable_names() -> None:
     assert '"Asia Pacific (Mumbai)", nunca "Asia Pacífico (Bombay)"' in prompt
     assert "No incluyas hardware de terceros" in prompt
     assert load_prompt("v2") != prompt
+
+
+def test_prompt_v4_requires_a_translated_title() -> None:
+    v3, v4 = load_prompt("v3").splitlines(), load_prompt("v4").splitlines()
+    changed = [new for old, new in zip(v3, v4, strict=True) if old != new]
+    assert len(changed) == 1
+    assert changed[0].startswith("- titulo: el título del anuncio en español")
+    assert "Nunca devuelvas el título original sin traducir." in changed[0]
 
 
 def test_region_names_are_stored_as_codes() -> None:
