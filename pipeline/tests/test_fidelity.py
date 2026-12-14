@@ -52,6 +52,34 @@ def test_clean_summary_has_no_issues(rds_item: Item) -> None:
             "región listada que no está en la fuente: sa-east-1",
         ),
         (replace(CLEAN, key_points=()), "el resumen no tiene puntos clave"),
+        (
+            replace(CLEAN, key_points=("Disponible en cinco regiones.",)),
+            "cifra que no está en la fuente: cinco",
+        ),
+        (
+            replace(CLEAN, key_points=("Disponible también en Europe (Frankfurt).",)),
+            "región que no está en la fuente: Europe (Frankfurt)",
+        ),
+        (
+            replace(CLEAN, key_points=("Disponible también en Brasil.",)),
+            "lugar que no está en la fuente: brasil",
+        ),
+        (
+            replace(CLEAN, summary_es="Se integra con DynamoDB para replicar datos."),
+            "nombre que no está en la fuente: DynamoDB",
+        ),
+        (
+            replace(CLEAN, summary_es="Se integra con Aurora y Lambda."),
+            "nombre que no está en la fuente: Aurora",
+        ),
+        (
+            replace(CLEAN, summary_es="Usa Amazon RDS Quantum Edition."),
+            "servicio que no está en la fuente: Amazon RDS Quantum Edition",
+        ),
+        (
+            replace(CLEAN, services=("Amazon RD",)),
+            "servicio listado que no está en la fuente: Amazon RD",
+        ),
     ],
 )
 def test_invented_facts_are_flagged(rds_item: Item, summary: Summary, expected: str) -> None:
@@ -60,6 +88,72 @@ def test_invented_facts_are_flagged(rds_item: Item, summary: Summary, expected: 
 
 def test_number_formats_and_words_match(rds_item: Item) -> None:
     summary = replace(CLEAN, key_points=("Hasta tres volúmenes y 99.95% de disponibilidad.",))
+    assert check(summary, rds_item) == []
+
+
+@pytest.mark.parametrize(
+    ("source_text", "output", "issue"),
+    [
+        ("Volumes now scale to 1.5 GB.", "Ahora escalan a 15 GB.", "15"),
+        ("Volumes now scale to 1.5 GB.", "Ahora escalan a 5 GB.", "5"),
+        ("Supports up to 1,000 tables.", "Admite hasta 1 tabla.", "1"),
+        ("Supports up to 10 tables.", "Admite hasta 10 mil tablas.", "10 mil"),
+    ],
+)
+def test_changed_numbers_are_flagged(
+    rds_item: Item, source_text: str, output: str, issue: str
+) -> None:
+    item = replace(rds_item, title_en="New limits", source_text=source_text)
+    summary = replace(CLEAN, title_es="Nuevos límites", summary_es=output, key_points=(output,))
+    assert f"cifra que no está en la fuente: {issue}" in check(summary, item)
+
+
+@pytest.mark.parametrize(
+    ("source_text", "output"),
+    [
+        ("Volumes now scale to 1.5 GB.", "Ahora escalan a 1,5 GB."),
+        ("Supports up to 1,000 tables.", "Admite hasta 1.000 tablas."),
+        ("Supports up to 10,000 tables.", "Admite hasta 10 mil tablas."),
+        ("Handles 1.5 million requests.", "Atiende 1,5 millones de solicitudes."),
+        ("Both engines are supported.", "Se admiten los dos motores."),
+        ("Twice the throughput.", "El doble de rendimiento."),
+        ("Clusters keep twelve snapshots.", "Los clusters guardan doce snapshots."),
+    ],
+)
+def test_equivalent_numbers_are_accepted(rds_item: Item, source_text: str, output: str) -> None:
+    item = replace(rds_item, title_en="New limits", source_text=source_text)
+    summary = replace(
+        CLEAN,
+        title_es="Nuevos límites",
+        summary_es=output,
+        key_points=(output,),
+        services=(),
+        regions=(),
+    )
+    assert check(summary, item) == []
+
+
+def test_names_in_spanish_and_plurals_are_accepted(rds_item: Item) -> None:
+    item = replace(
+        rds_item,
+        source_text=(
+            f"{rds_item.source_text}\nUse the AWS SDKs, the Tokio runtime and the Amazon RDS "
+            "Database Preview Environment in Asia Pacific (Mumbai) and the US."
+        ),
+    )
+    summary = replace(
+        CLEAN,
+        key_points=(
+            "Se configura con los AWS SDK y el runtime Tokio.",
+            "Se prueba en el Entorno de Vista Previa de Amazon RDS Database.",
+            "Disponible en Asia Pacífico (Bombay) y en EE. UU. (Vista previa)",
+        ),
+    )
+    assert check(summary, item) == []
+
+
+def test_region_name_written_for_a_code_in_source_is_accepted(rds_item: Item) -> None:
+    summary = replace(CLEAN, key_points=("Incluye US East (N. Virginia) y Europe (Ireland).",))
     assert check(summary, rds_item) == []
 
 
