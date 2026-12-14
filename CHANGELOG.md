@@ -2,6 +2,34 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: revisión manual de noticias retenidas
+
+### Agregado
+- **`scripts/review.py`**, para revisar desde la terminal lo que la verificación dejó en `NEEDS_REVIEW`:
+  - `list` y `show`: la cola con los problemas de cada noticia, y el detalle con el resumen y el texto de la fuente;
+  - `approve`: publica el resumen tal como está;
+  - `requeue`: borra el resumen y deja la noticia `PENDING` para volver a resumirla, con `--now` para invocar el barrido en el momento;
+  - `discard`: la saca de la cola sin publicarla.
+- **Atributos de revisión** en DynamoDB: `review`, `reviewed_at`, `discarded_at` y `requeued_at`.
+
+### Cambiado
+- **`recheck`** ya no revalida las noticias descartadas.
+- **Prompt `v4`:** el título siempre va en español, aunque empiece con el nombre de un servicio, con un ejemplo. Con `v2` y `v3`, la noticia "Amazon RDS for SQL Server and Oracle now support…" volvió sin traducir: el ejemplo "Amazon RDS for SQL Server" de la regla de nombres llevaba al modelo a copiar el título entero.
+- **`eval_summaries.py --url`** incluye siempre las noticias pedidas, para evaluar un caso puntual junto con las más recientes.
+
+### Corregido
+- **Falsos positivos de la verificación más estricta** en los servicios listados, detectados en la evaluación del prompt `v4`:
+  - un nombre dentro de un compuesto con guion ("Graviton5" en "Graviton5-based") ahora cuenta como término completo;
+  - los apóstrofos tipográficos se normalizan ("What’s New" = "What's New").
+
+### Evaluación
+- **Prompt `v4`**, 15 noticias reales con `--url` para la de RDS: el título de RDS sale traducido ("Amazon RDS for SQL Server y Oracle ahora admiten copias de seguridad automatizadas entre regiones…"). Quedaron 13 de 15 publicables; las otras 2 eran los falsos positivos de arriba, ya corregidos y cubiertos por tests.
+
+### Decisiones
+- **Volver a resumir pasa por el barrido:** el stream solo escucha `INSERT`, así que `requeue` deja la noticia `PENDING` y la resume el mismo código del barrido, con la key de OpenRouter en SSM. El script nunca lee la key.
+- **Una noticia publicada que se vuelve a resumir sale del sitio** hasta que el nuevo resumen pase la verificación, para no dejar publicado algo que ya se decidió corregir.
+- **`approve` conserva los `fidelity_issues`**, para que quede registro de qué se aprobó a mano.
+
 ## [Sin publicar]: verificación de fidelidad más estricta
 
 ### Corregido

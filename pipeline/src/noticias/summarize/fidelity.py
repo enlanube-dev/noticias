@@ -98,7 +98,7 @@ def _has_term(term: str, text: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text) is not None
 
 
-def _contains_term(term: str, text: str, edge: str = r"[\w-]") -> bool:
+def _contains_term(term: str, text: str, edge: str = r"\w") -> bool:
     pattern = rf"(?<!{edge})(?i:{re.escape(term)})(?:e?s)?(?!{edge})"
     return re.search(pattern, text) is not None
 
@@ -151,7 +151,7 @@ def _word_present(word: str, text: str) -> bool:
     candidates = {folded, folded.replace("-", " "), *ACRONYMS.get(folded, ())}
     if word.endswith("s"):
         candidates.add(folded.removesuffix("s"))
-    return any(_contains_term(candidate, text, edge=r"\w") for candidate in candidates)
+    return any(_contains_term(candidate, text) for candidate in candidates)
 
 
 def _texts(summary: Summary) -> list[str]:

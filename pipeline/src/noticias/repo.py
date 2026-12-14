@@ -15,6 +15,8 @@ KIND_NEWS = "news"
 KIND_SOURCE = "source"
 KIND_META = "meta"
 CONDITION_FAILED = "ConditionalCheckFailedException"
+SUMMARY_FIELDS = ("title_es", "summary_es", "key_points", "services", "regions")
+REVIEW_FIELDS = ("fidelity_issues", "review", "reviewed_at", "discarded_at")
 
 
 def _condition_failed(error: ClientError) -> bool:
@@ -51,12 +53,16 @@ class NewsRepository:
         return self._table.get_item(Key={"id": item_id}).get("Item")
 
     def _scan_news(
-        self, condition: str, values: dict[str, Any], limit: int
+        self,
+        condition: str,
+        values: dict[str, Any],
+        limit: int,
+        names: dict[str, str] | None = None,
     ) -> list[dict[str, Any]]:
         found: list[dict[str, Any]] = []
         arguments: dict[str, Any] = {
             "FilterExpression": f"#kind = :news AND {condition}",
-            "ExpressionAttributeNames": {"#kind": "kind", "#status": "status"},
+            "ExpressionAttributeNames": {"#kind": "kind", **(names or {"#status": "status"})},
             "ExpressionAttributeValues": {":news": KIND_NEWS, **values},
         }
         while len(found) < limit:
@@ -91,10 +97,73 @@ class NewsRepository:
 
     def list_needs_review(self, limit: int) -> list[dict[str, Any]]:
         return self._scan_news(
-            "#status = :review AND attribute_exists(title_es)",
+            "#status = :review AND attribute_exists(title_es) "
+            "AND attribute_not_exists(discarded_at)",
             {":review": Status.NEEDS_REVIEW.value},
             limit,
         )
+
+    def list_review_queue(self, limit: int, *, discarded: bool = False) -> list[dict[str, Any]]:
+        condition = "#status = :review"
+        if not discarded:
+            condition += " AND attribute_not_exists(discarded_at)"
+        return self._scan_news(condition, {":review": Status.NEEDS_REVIEW.value}, limit)
+
+    def find_by_prefix(self, prefix: str, limit: int = 2) -> list[dict[str, Any]]:
+        return self._scan_news(
+            "begins_with(#id, :prefix)", {":prefix": prefix}, limit, names={"#id": "id"}
+        )
+
+    def approve(self, item_id: str, now: datetime) -> bool:
+        values: dict[str, Any] = {
+            "status": Status.PUBLISHED.value,
+            "review": "approved",
+            "reviewed_at": now.isoformat(),
+        }
+        return self._update_status(
+            item_id,
+            values,
+            Status.PUBLISHED,
+            Status.NEEDS_REVIEW,
+            now,
+            condition="attribute_exists(title_es)",
+            remove=("discarded_at",),
+        )
+
+    def discard(self, item_id: str, now: datetime) -> bool:
+        values: dict[str, Any] = {
+            "review": "discarded",
+            "reviewed_at": now.isoformat(),
+            "discarded_at": now.isoformat(),
+        }
+        return self._update_status(item_id, values, Status.NEEDS_REVIEW, Status.NEEDS_REVIEW, now)
+
+    def requeue(self, item_id: str, now: datetime) -> bool:
+        removed = ("feed", *SUMMARY_FIELDS, *REVIEW_FIELDS)
+        names = {f"#r{index}": name for index, name in enumerate(removed)}
+        try:
+            response = self._table.update_item(
+                Key={"id": item_id},
+                UpdateExpression=(
+                    "SET #status = :pending, requeued_at = :now REMOVE " + ", ".join(names)
+                ),
+                ConditionExpression="#status IN (:review, :published)",
+                ExpressionAttributeNames=names | {"#status": "status"},
+                ExpressionAttributeValues={
+                    ":pending": Status.PENDING.value,
+                    ":now": now.isoformat(),
+                    ":review": Status.NEEDS_REVIEW.value,
+                    ":published": Status.PUBLISHED.value,
+                },
+                ReturnValues="ALL_OLD",
+            )
+        except ClientError as error:
+            if _condition_failed(error):
+                return False
+            raise
+        if "feed" in response.get("Attributes", {}):
+            self.touch_last_change(now)
+        return True
 
     def get_feed_state(self, source_id: str) -> FeedState:
         record = self.get(SOURCE_PREFIX + source_id) or {}
@@ -157,18 +226,28 @@ class NewsRepository:
         status: Status,
         expected: Status,
         now: datetime,
+        *,
+        condition: str | None = None,
+        remove: tuple[str, ...] = (),
     ) -> bool:
         if status is Status.PUBLISHED:
             values["feed"] = FEED_INDEX_VALUE
         names = {f"#f{index}": name for index, name in enumerate(values)}
         placeholders = {f":v{index}": value for index, value in enumerate(values.values())}
         assignments = ", ".join(f"#f{index} = :v{index}" for index in range(len(values)))
+        expression = f"SET {assignments}"
+        removed = {f"#r{index}": name for index, name in enumerate(remove)}
+        if removed:
+            expression += " REMOVE " + ", ".join(removed)
+        check = "#status = :expected"
+        if condition:
+            check += f" AND {condition}"
         try:
             self._table.update_item(
                 Key={"id": item_id},
-                UpdateExpression=f"SET {assignments}",
-                ConditionExpression="#status = :expected",
-                ExpressionAttributeNames=names | {"#status": "status"},
+                UpdateExpression=expression,
+                ConditionExpression=check,
+                ExpressionAttributeNames=names | removed | {"#status": "status"},
                 ExpressionAttributeValues=placeholders | {":expected": expected.value},
             )
         except ClientError as error:

@@ -1,12 +1,13 @@
 import argparse
 import html
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 from noticias.config import load_sources
-from noticias.models import Item, Summary
+from noticias.models import Item, Summary, item_id
 from noticias.sources import get_adapter
 from noticias.sources.http import FeedState, fetch
 from noticias.summarize.fidelity import check
@@ -31,14 +32,22 @@ class Result:
     seconds: float = 0.0
 
 
-def collect(sources_file: Path, per_source: int, limit: int) -> list[Item]:
+def collect(
+    sources_file: Path, per_source: int, limit: int, urls: Sequence[str] = ()
+) -> list[Item]:
     items: list[Item] = []
+    wanted = {item_id(url) for url in urls}
+    chosen: list[Item] = []
     for source in load_sources(sources_file):
         result = fetch(source.url, FeedState())
         parsed = get_adapter(source.adapter).parse(source, result.content or b"")
-        items += parsed[:per_source]
+        chosen += [item for item in parsed if item.id in wanted]
+        items += [item for item in parsed[:per_source] if item.id not in wanted]
+    missing = wanted - {item.id for item in chosen}
+    if missing:
+        raise SystemExit(f"{len(missing)} de las URL pedidas ya no están en los feeds")
     items.sort(key=lambda item: item.published_at, reverse=True)
-    return items[:limit]
+    return chosen + items[: max(limit - len(chosen), 0)]
 
 
 def evaluate(summarizer: ClaudeSummarizer, item: Item) -> Result:
@@ -116,6 +125,9 @@ def main() -> None:
     parser.add_argument("--profile", default=None)
     parser.add_argument("--sources", type=Path, default=ROOT / "config" / "sources.yaml")
     parser.add_argument("--output", type=Path, default=ROOT / "reports")
+    parser.add_argument(
+        "--url", action="append", default=[], help="incluye siempre esta noticia (repetible)"
+    )
     args = parser.parse_args()
 
     summarizer = build_summarizer(
@@ -125,7 +137,7 @@ def main() -> None:
         api_key=os.environ.get("OPENROUTER_API_KEY"),
         profile=args.profile,
     )
-    items = collect(args.sources, args.per_source, args.limit)
+    items = collect(args.sources, args.per_source, args.limit, args.url)
     results = []
     for position, item in enumerate(items, 1):
         result = evaluate(summarizer, item)
