@@ -237,6 +237,7 @@ sequenceDiagram
   - el tema oscuro es el predeterminado, y hay claro y "sistema" con `light-dark()`;
   - tipografías autohospedadas con la API de fuentes de Astro: Geist (marca y titulares), Inter (texto) y JetBrains Mono (fechas, horas y códigos);
   - íconos de Lucide (`@lucide/astro`), que se renderizan como SVG en el build y no agregan JavaScript;
+  - un solo color de acento (`--accent`) para los íconos e insignias de tema, *Preview* y los estados activos. Además del acento solo quedan el color de cada proveedor (naranja para AWS) y el verde de *Disponibilidad general* y del indicador de actualización;
   - todo el texto cumple contraste AA en ambos temas; el `--text-secondary` claro es `#5E6E84` en lugar de `#64748B` para llegar a 4,5:1 sobre `--surface-hover`.
 - **JavaScript:**
   - `public/tema.js` (unos 3 KB) aplica el tema guardado antes de pintar, sin parpadeo, maneja el botón de tema, el atajo Ctrl/⌘ + K hacia la búsqueda y el cierre del menú Explorar;

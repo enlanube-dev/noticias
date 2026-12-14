@@ -319,7 +319,7 @@ svg {
 }
 
 .menu .lista-icono svg {
-  color: var(--c);
+  color: var(--accent);
 }
 
 .acciones {
@@ -480,8 +480,8 @@ svg {
   display: inline-flex;
   padding: 8px;
   border-radius: var(--radius);
-  color: var(--c);
-  background: color-mix(in srgb, var(--c) 14%, transparent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .error-codigo {
@@ -546,7 +546,7 @@ svg {
 }
 
 .chip .icono {
-  color: var(--c);
+  color: var(--accent);
 }
 
 .chip[aria-current="page"] {
@@ -555,15 +555,9 @@ svg {
   color: var(--on-accent);
 }
 
-.chip[aria-current="page"] .icono {
+.chip[aria-current="page"] .icono,
+.chip[aria-current="page"] .icono-proveedor {
   color: currentColor;
-}
-
-.punto {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
 }
 
 .linea-tiempo {
@@ -787,24 +781,13 @@ svg {
 }
 
 .insignia-proveedor,
-.insignia-tema,
-.insignia-estado {
+.insignia-ga {
   --tinta: light-dark(
     color-mix(in srgb, var(--c) 50%, #0f172a),
     color-mix(in srgb, var(--c) 65%, #f1f5f9)
   );
   color: var(--tinta);
   background: color-mix(in srgb, var(--c) 14%, var(--surface));
-}
-
-.insignia-tema {
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  transition: background-color var(--transicion);
-}
-
-.insignia-tema:hover {
-  background: color-mix(in srgb, var(--c) 24%, var(--surface));
 }
 
 .insignia-estado {
@@ -816,7 +799,28 @@ svg {
 }
 
 .insignia-preview {
-  --c: #38bdf8;
+  --c: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.icono-proveedor,
+.menu .icono-proveedor svg,
+.lista-enlaces .icono-proveedor {
+  color: var(--c);
+}
+
+.insignia-tema {
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: border-color var(--transicion);
+}
+
+.insignia-tema:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .insignia-estado-texto {
@@ -902,7 +906,7 @@ svg {
 
 .lista-icono {
   display: inline-flex;
-  color: var(--c);
+  color: var(--accent);
 }
 
 .lista-total {

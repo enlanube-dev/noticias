@@ -1,6 +1,7 @@
 ---
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import ChevronRight from "@lucide/astro/icons/chevron-right";
+import Cloud from "@lucide/astro/icons/cloud";
 import Rss from "@lucide/astro/icons/rss";
 import type { Conteo, Proveedor } from "../lib/noticias";
 import type { Tema } from "../lib/temas";
@@ -24,7 +25,9 @@ const noticias = (total: number) => (total === 1 ? "1 noticia" : `${total} notic
         proveedores.map(({ item, total }) => (
           <li>
             <a href={`/proveedor/${item.clave}/`} style={`--c: ${item.color}`}>
-              <span class="punto" aria-hidden="true" />
+              <span class="lista-icono icono-proveedor">
+                <Cloud size={16} stroke-width={1.75} />
+              </span>
               <span class="lista-nombre">{item.nombre}</span>
               <span class="lista-total mono">{noticias(total)}</span>
               <ChevronRight size={16} class="lista-flecha" />
@@ -43,7 +46,7 @@ const noticias = (total: number) => (total === 1 ? "1 noticia" : `${total} notic
         <ul class="lista-enlaces">
           {temas.map(({ item, total }) => (
             <li>
-              <a href={`/tema/${item.clave}/`} style={`--c: ${item.color}`}>
+              <a href={`/tema/${item.clave}/`}>
                 <span class="lista-icono">
                   <IconoTema clave={item.clave} />
                 </span>

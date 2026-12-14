@@ -33,7 +33,7 @@ const titulo =
   current="explorar"
 >
   <Feed pagina={pagina} base={`/tema/${tema.clave}/`} tema={tema.clave}>
-    <div class="encabezado" style={`--c: ${tema.color}`}>
+    <div class="encabezado">
       <h1><span class="encabezado-icono"><IconoTema clave={tema.clave} size={24} /></span>{tema.nombre}</h1>
       <p class="mono">
         {total} {total === 1 ? "noticia" : "noticias"}{pagina.total > 1 && `, página ${pagina.numero} de ${pagina.total}`}

@@ -47,7 +47,7 @@ const marcar = (seccion: Seccion) => (actual === seccion ? "page" : undefined);
                     <ul aria-labelledby="menu-temas">
                       {temas.map(({ item, total }) => (
                         <li>
-                          <a href={`/tema/${item.clave}/`} style={`--c: ${item.color}`}>
+                          <a href={`/tema/${item.clave}/`}>
                             <span class="lista-icono">
                               <IconoTema clave={item.clave} />
                             </span>
@@ -67,7 +67,9 @@ const marcar = (seccion: Seccion) => (actual === seccion ? "page" : undefined);
                     proveedores.map(({ item, total }) => (
                       <li>
                         <a href={`/proveedor/${item.clave}/`} style={`--c: ${item.color}`}>
-                          <span class="punto" aria-hidden="true" />
+                          <span class="lista-icono icono-proveedor">
+                            <Cloud size={16} stroke-width={1.75} />
+                          </span>
                           {item.nombre}
                           <span class="lista-total mono">{total}</span>
                         </a>

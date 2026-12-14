@@ -1,4 +1,5 @@
 ---
+import Cloud from "@lucide/astro/icons/cloud";
 import type { Conteo, Proveedor } from "../lib/noticias";
 import type { ClaveTema, Tema } from "../lib/temas";
 import IconoTema from "./IconoTema.astro";
@@ -27,7 +28,6 @@ const noticias = (total: number) => (total === 1 ? "1 noticia" : `${total} notic
               class="chip"
               href={`/tema/${item.clave}/`}
               aria-current={actual(item.clave === tema)}
-              style={`--c: ${item.color}`}
             >
               <IconoTema clave={item.clave} />
               {item.nombre}
@@ -49,7 +49,7 @@ const noticias = (total: number) => (total === 1 ? "1 noticia" : `${total} notic
               aria-current={actual(item.clave === proveedor)}
               style={`--c: ${item.color}`}
             >
-              <span class="punto" aria-hidden="true" />
+              <Cloud size={16} stroke-width={1.75} class="icono-proveedor" />
               {item.nombre}
               <span class="oculto">({noticias(total)})</span>
             </a>
