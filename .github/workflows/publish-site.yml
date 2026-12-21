@@ -45,7 +45,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: aws-actions/configure-aws-credentials@v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_PUBLISH_ROLE_ARN }}
           role-session-name: gha-publish-site-${{ github.run_id }}
