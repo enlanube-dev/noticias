@@ -2,6 +2,14 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: texto de la portada y `domutils`
+
+### Cambiado
+- **Portada:** "Actualización cada hora" pasa a "Actualización automática", porque GitHub omite corridas programadas y la publicación no ocurre cada hora.
+
+### Seguridad
+- **`css-select` forzado a 7.0.0**, que trae `domutils` 4.1.2, para cerrar 6 vulnerabilidades (2 altas y 4 moderadas) que llegan por `svgo`.
+
 ## [Sin publicar]: retiro de Amazon Bedrock
 
 ### Cambiado

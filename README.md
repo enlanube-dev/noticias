@@ -469,7 +469,7 @@ npm run preview
 
 `npm run build` corre `astro build` y después indexa `dist/` con Pagefind, así que la búsqueda solo funciona en el build (`npm run preview`), no en `npm run dev`. Sin acceso a AWS, `cp fixtures/news.json data/news.json` usa 8 noticias de ejemplo; es lo que hace el workflow `site` en cada PR, que además corre `npm audit` y comprueba que se generó una página por noticia.
 
-`css-what` está forzado a 8.1.0 con `overrides` en `package.json`: `svgo` (dependencia de Astro) todavía pide la 7.x, que tiene vulnerabilidades moderadas. El sitio no optimiza SVG en el build, así que el cambio no lo afecta.
+`css-select` y `css-what` están forzados a 7.0.0 y 8.1.0 con `overrides` en `package.json`: `svgo` (dependencia de Astro) todavía pide versiones anteriores, que tienen vulnerabilidades o traen un `domutils` vulnerable. El sitio no optimiza SVG en el build, así que el cambio no lo afecta.
 
 ## Cambios
 El historial está en [CHANGELOG.md](CHANGELOG.md).
