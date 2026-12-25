@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "93c9dc31e2618040cc75441c4ff1ce3389f3eb0d",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "initial-version": "1.0.0",
+  "changelog-sections": [
+    { "type": "feat", "section": "Agregado" },
+    { "type": "fix", "section": "Corregido" },
+    { "type": "perf", "section": "Rendimiento" },
+    { "type": "revert", "section": "Revertido" },
+    { "type": "chore", "section": "Mantenimiento", "hidden": true },
+    { "type": "docs", "section": "Documentación", "hidden": true },
+    { "type": "style", "section": "Estilo", "hidden": true },
+    { "type": "refactor", "section": "Refactorización", "hidden": true },
+    { "type": "test", "section": "Tests", "hidden": true },
+    { "type": "build", "section": "Build", "hidden": true },
+    { "type": "ci", "section": "CI", "hidden": true }
+  ],
+  "packages": {
+    ".": { "package-name": "noticias" }
+  }
+}

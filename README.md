@@ -5,9 +5,11 @@
 [![deploy-pipeline](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/deploy-pipeline.yml)
 [![site](https://github.com/enlanube-dev/noticias/actions/workflows/site.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/site.yml)
 [![publish-site](https://github.com/enlanube-dev/noticias/actions/workflows/publish-site.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/publish-site.yml)
+[![release-please](https://github.com/enlanube-dev/noticias/actions/workflows/release-please.yml/badge.svg?branch=master)](https://github.com/enlanube-dev/noticias/actions/workflows/release-please.yml)
+[![Versión](https://img.shields.io/github/v/release/enlanube-dev/noticias?label=versi%C3%B3n)](https://github.com/enlanube-dev/noticias/releases)
 [![Python](https://img.shields.io/badge/Python-3.15-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![uv](https://img.shields.io/badge/uv-0.13.15-DE5FE9?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
-[![Astro](https://img.shields.io/badge/Astro-7.5.1-BC52EE?logo=astro&logoColor=white)](https://astro.build)
+[![Astro](https://img.shields.io/badge/Astro-7.5.2-BC52EE?logo=astro&logoColor=white)](https://astro.build)
 [![Node.js](https://img.shields.io/badge/Node.js-26%20LTS-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![OpenTofu](https://img.shields.io/badge/OpenTofu-1.13.11-FFDA18?logo=opentofu&logoColor=black)](https://opentofu.org)
 [![AWS](https://img.shields.io/badge/AWS-serverless-FF9900)](https://aws.amazon.com)
@@ -353,7 +355,7 @@ pipeline/    código Python de las Lambdas (ingesta, resumen, fidelidad), tests,
 site/        sitio estático (Astro + Pagefind) y datos de ejemplo para CI
 infra/       OpenTofu: bootstrap/, modules/, envs/prod/
 docs/        diagrama de arquitectura (diagrams.net), ADRs y modelo de amenazas
-.github/     workflows de CI, despliegue y publicación, y Dependabot
+.github/     workflows de CI, despliegue, publicación y versionado, y Dependabot
 ```
 
 ## Puesta en marcha
@@ -398,6 +400,10 @@ Para montar el proyecto desde cero, en este orden:
    - variables `SITE_BUCKET` (`site_bucket`) y `SITE_DISTRIBUTION_ID` (`site_distribution_id`) del repo.
 
    Después se corre `publish-site` a mano una vez. De ahí en adelante corre solo.
+
+8. **Versionado:** `release-please` necesita dos ajustes del repo.
+   - En *Settings → Actions → General*, activar *Allow GitHub Actions to create and approve pull requests*. Si aparece bloqueado, primero se activa en la organización.
+   - En *Settings → General → Pull Requests*, dejar activo solo *Allow squash merging*, con *Pull request title* como mensaje. Con un merge commit, GitHub repite el título del PR y cada cambio sale dos veces en el changelog.
 
 ## Operación
 ### Procesar pendientes
@@ -471,8 +477,22 @@ npm run preview
 
 `css-select` y `css-what` están forzados a 7.0.0 y 8.1.0 con `overrides` en `package.json`: `svgo` (dependencia de Astro) todavía pide versiones anteriores, que tienen vulnerabilidades o traen un `domutils` vulnerable. El sitio no optimiza SVG en el build, así que el cambio no lo afecta.
 
+### Versiones
+El repo tiene una sola versión, con tags `vX.Y.Z`, que maneja [release-please](https://github.com/googleapis/release-please) a partir de los [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/). Los PR se mezclan con *Squash and merge*, así que el título del PR es el commit que cuenta:
+
+| Título del PR | Versión |
+|---|---|
+| `fix:`, `perf:` | sube el parche (1.0.0 → 1.0.1) |
+| `feat:` | sube la menor (1.0.0 → 1.1.0) |
+| `feat!:`, `fix!:` | sube la mayor (1.0.0 → 2.0.0) |
+| `chore:`, `docs:`, `ci:`, `style:`, `refactor:`, `test:`, `build:` | no genera versión por sí solo |
+
+En cada push a `master`, el workflow `release-please` crea o actualiza un PR con la próxima versión y su entrada en el CHANGELOG. Al mezclar ese PR se crean el tag y la release en GitHub.
+
+La versión no controla los despliegues: cada merge a `master` se despliega como siempre, y mezclar el PR de versión no despliega nada. La versión de `pipeline/pyproject.toml` es interna y no se actualiza.
+
 ## Cambios
-El historial está en [CHANGELOG.md](CHANGELOG.md).
+El historial está en [CHANGELOG.md](CHANGELOG.md) y las versiones, en [Releases](https://github.com/enlanube-dev/noticias/releases).
 
 ## Autor
 Bryan Salcedo, DevOps/CloudOps.
