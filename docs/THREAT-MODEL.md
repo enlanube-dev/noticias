@@ -124,7 +124,8 @@ login, formularios ni API pública: el lector solo hace GET de archivos estátic
   - I17 Ningún workflow usa `pull_request_target`; los permisos por defecto son `contents: read` y el checkout no persiste credenciales. Enforced: `.github/workflows/*.yml` `permissions`, `persist-credentials: false`.
   - I18 El apply y el deploy de Lambdas solo corren desde `master` con aprobación en el environment `production`. Enforced: `.github/workflows/infra.yml` `apply`, `.github/workflows/deploy-pipeline.yml` `deploy`.
   - I19 El plan viaja cifrado y el account ID se enmascara. Enforced: `.github/workflows/infra.yml` `TF_ENCRYPTION`, `mask-aws-account-id`.
-- sinks: `tofu apply`, `UpdateFunctionCode`, `s3 sync` al bucket del sitio.
+  - I24 Solo `release-please` puede escribir en el repo desde CI: corre en `master`, no hace checkout ni ejecuta código del repo, y no usa credenciales de AWS. Enforced: `.github/workflows/release-please.yml` `permissions`, `on`.
+- sinks: `tofu apply`, `UpdateFunctionCode`, `s3 sync` al bucket del sitio, commits, tags y releases del repo.
 
 ### S7 IAM, OIDC y DNS
 - paths: `infra/bootstrap/**`, `infra/modules/pipeline/iam.tf`, `infra/modules/site/publish.tf`, `infra/envs/prod/**`

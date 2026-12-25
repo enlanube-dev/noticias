@@ -1,8 +1,8 @@
 # Changelog
 
-Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+Los cambios relevantes del proyecto, del más reciente al más antiguo. Desde la versión 1.0.0, [release-please](https://github.com/googleapis/release-please) genera cada entrada a partir de los commits. Las anteriores se escribieron a mano, siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [Sin publicar]: texto de la portada y `domutils`
+## [Previo a 1.0.0]: texto de la portada y `domutils`
 
 ### Cambiado
 - **Portada:** "Actualización cada hora" pasa a "Actualización automática", porque GitHub omite corridas programadas y la publicación no ocurre cada hora.
@@ -10,7 +10,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 ### Seguridad
 - **`css-select` forzado a 7.0.0**, que trae `domutils` 4.1.2, para cerrar 6 vulnerabilidades (2 altas y 4 moderadas) que llegan por `svgo`.
 
-## [Sin publicar]: retiro de Amazon Bedrock
+## [Previo a 1.0.0]: retiro de Amazon Bedrock
 
 ### Cambiado
 - **Diagrama de arquitectura:** `noticias-summarize` llama a OpenRouter (Claude Haiku 5.5), fuera de AWS, con la API key guardada en SSM Parameter Store.
@@ -21,7 +21,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
   - las opciones `--provider`, `--region` y `--profile` de `eval_summaries.py`;
   - los permisos de Bedrock en el rol de la Lambda, el permissions boundary y los roles de CI. Los dos últimos requieren un apply local de `infra/bootstrap`.
 
-## [Sin publicar]: revisión manual de noticias retenidas
+## [Previo a 1.0.0]: revisión manual de noticias retenidas
 
 ### Agregado
 - **`scripts/review.py`**, para revisar desde la terminal lo que la verificación dejó en `NEEDS_REVIEW`:
@@ -49,7 +49,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Una noticia publicada que se vuelve a resumir sale del sitio** hasta que el nuevo resumen pase la verificación, para no dejar publicado algo que ya se decidió corregir.
 - **`approve` conserva los `fidelity_issues`**, para que quede registro de qué se aprobó a mano.
 
-## [Sin publicar]: verificación de fidelidad más estricta
+## [Previo a 1.0.0]: verificación de fidelidad más estricta
 
 ### Corregido
 - **Cifras en palabras:** la salida en español ya no puede inventar cantidades escritas en palabras ("cinco regiones", "el doble", "10 mil"). Se convierten a número y se comparan con la fuente.
@@ -64,7 +64,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Palabras con mayúscula en español sin revisar:** los nombres traducidos ("Territorios del Noroeste", "Entorno de Vista Previa") son fieles y se marcaban como inventados. Solo se revisan las palabras con forma técnica y los productos de AWS conocidos.
 - **Sin `uno` ni `una`:** en español también son artículos, así que no se pueden revisar como cifras.
 
-## [Sin publicar]: rediseño "Cloud Editorial"
+## [Previo a 1.0.0]: rediseño "Cloud Editorial"
 
 ### Agregado
 - **Páginas por tema** (`/tema/<tema>/`, con paginación). El tema se calcula en el build a partir del título original y de los servicios.
@@ -92,7 +92,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Búsqueda en una página propia:** el atajo lleva a `/buscar/` en lugar de abrir el modal de Pagefind, que sumaría unos 180 KB de JavaScript a todas las páginas.
 - **`--text-secondary` claro `#5E6E84`** en lugar de `#64748B`, para cumplir AA (4,75:1) sobre `--surface-hover`.
 
-## [Sin publicar]: correcciones de la auditoría de seguridad
+## [Previo a 1.0.0]: correcciones de la auditoría de seguridad
 
 ### Seguridad
 - **Open redirect en la CloudFront Function:** una ruta como `//otro.dominio/x` respondía `Location: //otro.dominio/x/`, que el navegador sigue hacia otro dominio. Ahora toda redirección es absoluta al dominio canónico.
@@ -103,7 +103,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Etiquetas de cierre anidadas:** `render_source` las quita hasta que no queda ninguna (antes, `</fu</fuente>ente>` dejaba un `</fuente>`).
 - **Slugs:** cuando el sufijo de desempate de una dirección también está ocupado, se prueba uno más largo.
 
-## [Sin publicar]: fase 4, hosting, DNS y publicación
+## [Previo a 1.0.0]: fase 4, hosting, DNS y publicación
 
 ### Agregado
 - **Módulo `infra/modules/site`:**
@@ -129,7 +129,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **HSTS sin `preload`** por ahora: `preload` compromete a todo `enlanube.dev` y es difícil de revertir.
 - **`noticias` sin proxy de Cloudflare:** TLS y caché quedan en CloudFront, sin doble caché ni un segundo certificado.
 
-## [Sin publicar]: fase 3, sitio estático
+## [Previo a 1.0.0]: fase 3, sitio estático
 
 ### Agregado
 - **Sitio en `site/`** con Astro 7.5.1, Pagefind 1.6.0 y Node.js 26 LTS:
@@ -153,7 +153,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Diseño a partir de la fecha** (riel de almanaque), en lugar de tarjetas, para un contenido que es una secuencia diaria.
 - **`css-what` forzado a 8.1.0** para cerrar 4 vulnerabilidades moderadas que llegan por `svgo`, que aún no publica una versión compatible.
 
-## [Sin publicar]: ajustes tras la primera ejecución en producción
+## [Previo a 1.0.0]: ajustes tras la primera ejecución en producción
 
 ### Agregado
 - **Revalidación** en `noticias-summarize` (`{"action": "recheck"}`): vuelve a pasar la verificación de fidelidad sobre las noticias en `NEEDS_REVIEW` con resumen guardado, sin llamar al modelo ni leer la API key.
@@ -163,7 +163,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Falsos positivos de regiones.** La primera ingesta en producción dejó 46 noticias publicadas y 10 en revisión. En 7 de ellas el modelo había convertido bien los nombres de región de la fuente ("Asia Pacific (Tokyo)", "US East (N. Virginia, Ohio)") a códigos, pero la verificación solo buscaba el código literal. Ahora acepta el nombre oficial que publica `botocore`, también agrupado por zona. Las otras 3 eran nombres armados por el modelo y siguen en revisión.
 - **`regiones` siempre como códigos.** Con el prompt `v3` el modelo a veces devuelve nombres ("South America (São Paulo)") en lugar de códigos. El módulo `regions.py` los convierte de forma determinista, incluidos los nombres agrupados y sin importar los acentos, y descarta lo que no es una región concreta. Evaluación con `v3`: 15 de 15 publicables y nombres de región en inglés.
 
-## [Sin publicar]: fase 2, infraestructura del pipeline
+## [Previo a 1.0.0]: fase 2, infraestructura del pipeline
 
 ### Agregado
 - **Módulo `infra/modules/pipeline`**, usado por `infra/envs/prod` (24 recursos):
@@ -191,7 +191,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Prompt `v2`:** copia los nombres oficiales completos, sin traducir el "for" ("Amazon RDS for SQL Server", no "para") y sin agregar prefijos. `v1` queda en el repo para trazabilidad.
 - **Sin concurrencia reservada:** las cuentas nuevas no tienen margen para reservarla; el stream ya limita la concurrencia a una invocación por shard.
 
-## [Sin publicar]: fase 1, pipeline local
+## [Previo a 1.0.0]: fase 1, pipeline local
 
 ### Agregado
 - **Paquete `noticias`** en `pipeline/` (Python 3.15, uv 0.13.15):
@@ -218,7 +218,7 @@ Los cambios relevantes del proyecto, del más reciente al más antiguo. El forma
 - **Solo se ingestan noticias de los últimos 7 días**, configurable con `MAX_AGE_DAYS`.
 - **Dependencias auditadas** con `uv audit` (sin vulnerabilidades conocidas al cerrar la fase).
 
-## [Sin publicar]: fase 0, base y bootstrap
+## [Previo a 1.0.0]: fase 0, base y bootstrap
 
 ### Agregado
 - **Bootstrap** (`infra/bootstrap`), con 14 recursos en `us-east-1`:
