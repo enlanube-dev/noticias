@@ -2,6 +2,13 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. Desde la versión 1.0.0, [release-please](https://github.com/googleapis/release-please) genera cada entrada a partir de los commits. Las anteriores se escribieron a mano, siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## 1.0.0 (2026-12-25)
+
+
+### Agregado
+
+* agrega versionado automático con release-please ([#19](https://github.com/enlanube-dev/noticias/issues/19)) ([fabe06c](https://github.com/enlanube-dev/noticias/commit/fabe06c9617051f3c3a8325ca7dbc4df5da908ca))
+
 ## [Previo a 1.0.0]: texto de la portada y `domutils`
 
 ### Cambiado
