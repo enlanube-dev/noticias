@@ -4,9 +4,7 @@ import pytest
 
 from noticias.models import Item
 from noticias.summarize.llm import (
-    BEDROCK,
     CLOSING_TAGS,
-    OPENROUTER,
     OPENROUTER_BASE_URL,
     OPENROUTER_ROUTING,
     SUMMARY_SCHEMA,
@@ -113,7 +111,7 @@ def test_extra_body_is_forwarded(rds_item: Item) -> None:
 
 def test_openrouter_summarizer_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-no-debe-viajar")
-    summarizer = build_summarizer(OPENROUTER, api_key="or-key")
+    summarizer = build_summarizer("or-key")
     client = summarizer._client
     assert summarizer.model_id == "anthropic/claude-haiku-5.5"
     assert str(client.base_url).rstrip("/") == OPENROUTER_BASE_URL
@@ -125,19 +123,7 @@ def test_openrouter_summarizer_configuration(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_openrouter_requires_key() -> None:
     with pytest.raises(ValueError, match="API key"):
-        build_summarizer(OPENROUTER, api_key=None)
-
-
-def test_bedrock_summarizer_configuration() -> None:
-    summarizer = build_summarizer(BEDROCK, region="us-east-1")
-    assert summarizer.model_id == "anthropic.claude-haiku-5-5"
-    with pytest.raises(ValueError, match="región"):
-        build_summarizer(BEDROCK)
-
-
-def test_unknown_provider() -> None:
-    with pytest.raises(ValueError, match="proveedor desconocido"):
-        build_summarizer("otro", api_key="x")
+        build_summarizer(None)
 
 
 def test_prompt_v2_keeps_official_names() -> None:

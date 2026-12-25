@@ -12,8 +12,6 @@ from noticias.sources import get_adapter
 from noticias.sources.http import FeedState, fetch
 from noticias.summarize.fidelity import check
 from noticias.summarize.llm import (
-    OPENROUTER,
-    PROVIDERS,
     ClaudeSummarizer,
     SummaryError,
     build_summarizer,
@@ -119,10 +117,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Resume noticias reales y genera un reporte.")
     parser.add_argument("--limit", type=int, default=15)
     parser.add_argument("--per-source", type=int, default=10)
-    parser.add_argument("--provider", choices=PROVIDERS, default=OPENROUTER)
     parser.add_argument("--model", default=None)
-    parser.add_argument("--region", default="us-east-1")
-    parser.add_argument("--profile", default=None)
     parser.add_argument("--sources", type=Path, default=ROOT / "config" / "sources.yaml")
     parser.add_argument("--output", type=Path, default=ROOT / "reports")
     parser.add_argument(
@@ -130,13 +125,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    summarizer = build_summarizer(
-        args.provider,
-        region=args.region,
-        model_id=args.model,
-        api_key=os.environ.get("OPENROUTER_API_KEY"),
-        profile=args.profile,
-    )
+    summarizer = build_summarizer(os.environ.get("OPENROUTER_API_KEY"), args.model)
     items = collect(args.sources, args.per_source, args.limit, args.url)
     results = []
     for position, item in enumerate(items, 1):

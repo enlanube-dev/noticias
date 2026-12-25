@@ -34,12 +34,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/e3/65da88f8df1e30b7089f6109f56277b88ab68c58eccfdcd0c784a9fec4b2/anthropic-2.20.0-py3-none-any.whl", hash = "sha256:0aeaf59a2136432f2eb56cb99c4567c0e3fb1f844f6a6809fa4b49ab562f88f9", size = 3068657, upload-time = "2026-12-10T18:10:38.574Z" },
 ]
 
-[package.optional-dependencies]
-bedrock = [
-    { name = "boto3" },
-    { name = "botocore" },
-]
-
 [[package]]
 name = "anyio"
 version = "4.16.0"
@@ -497,7 +491,7 @@ name = "noticias"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "anthropic", extra = ["bedrock"] },
+    { name = "anthropic" },
     { name = "boto3" },
     { name = "feedparser" },
     { name = "pyyaml" },
@@ -513,7 +507,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", extras = ["bedrock"], specifier = ">=2.20.0" },
+    { name = "anthropic", specifier = ">=2.20.0" },
     { name = "boto3", specifier = ">=1.44.23" },
     { name = "feedparser", specifier = ">=6.0.14" },
     { name = "pyyaml", specifier = ">=6.0.4" },

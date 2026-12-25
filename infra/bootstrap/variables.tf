@@ -1,5 +1,5 @@
 variable "aws_region" {
-  description = "Región principal. us-east-1: ACM para CloudFront debe estar aquí y Bedrock tiene mejor disponibilidad."
+  description = "Región principal. us-east-1: ACM para CloudFront debe estar aquí."
   type        = string
   default     = "us-east-1"
 }

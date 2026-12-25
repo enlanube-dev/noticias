@@ -3,19 +3,13 @@ import re
 from importlib import resources
 from typing import Any, Protocol
 
-from anthropic import Anthropic, AnthropicBedrockMantle
+from anthropic import Anthropic
 
 from noticias.models import Item, Summary
 from noticias.regions import to_codes
 
 PROMPT_VERSION = "v4"
-OPENROUTER = "openrouter"
-BEDROCK = "bedrock"
-PROVIDERS = (OPENROUTER, BEDROCK)
-DEFAULT_MODEL_IDS = {
-    OPENROUTER: "anthropic/claude-haiku-5.5",
-    BEDROCK: "anthropic.claude-haiku-5-5",
-}
+DEFAULT_MODEL_ID = "anthropic/claude-haiku-5.5"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api"
 OPENROUTER_HEADERS = {
     "HTTP-Referer": "https://noticias.enlanube.dev",
@@ -157,7 +151,7 @@ class ClaudeSummarizer:
         return parse_summary(raw)
 
 
-def build_openrouter_summarizer(api_key: str, model_id: str | None = None) -> ClaudeSummarizer:
+def build_summarizer(api_key: str | None, model_id: str | None = None) -> ClaudeSummarizer:
     if not api_key:
         raise ValueError("falta la API key de OpenRouter")
     client = Anthropic(
@@ -165,30 +159,4 @@ def build_openrouter_summarizer(api_key: str, model_id: str | None = None) -> Cl
         auth_token=api_key,
         default_headers=OPENROUTER_HEADERS,
     )
-    return ClaudeSummarizer(
-        client, model_id or DEFAULT_MODEL_IDS[OPENROUTER], extra_body=OPENROUTER_ROUTING
-    )
-
-
-def build_bedrock_summarizer(
-    region: str, model_id: str | None = None, profile: str | None = None
-) -> ClaudeSummarizer:
-    client = AnthropicBedrockMantle(aws_region=region, aws_profile=profile)
-    return ClaudeSummarizer(client, model_id or DEFAULT_MODEL_IDS[BEDROCK])
-
-
-def build_summarizer(
-    provider: str,
-    *,
-    region: str | None = None,
-    model_id: str | None = None,
-    api_key: str | None = None,
-    profile: str | None = None,
-) -> ClaudeSummarizer:
-    if provider == OPENROUTER:
-        return build_openrouter_summarizer(api_key or "", model_id)
-    if provider == BEDROCK:
-        if not region:
-            raise ValueError("Bedrock requiere una región")
-        return build_bedrock_summarizer(region, model_id, profile)
-    raise ValueError(f"proveedor desconocido: {provider!r} (opciones: {', '.join(PROVIDERS)})")
+    return ClaudeSummarizer(client, model_id or DEFAULT_MODEL_ID, extra_body=OPENROUTER_ROUTING)

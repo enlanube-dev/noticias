@@ -49,7 +49,7 @@ sequenceDiagram
     participant RSS as Feeds RSS de AWS
     participant DDB as DynamoDB<br/>noticias
     participant SUM as Lambda<br/>noticias-summarize
-    participant BR as OpenRouter<br/>Claude Haiku 5.5
+    participant OR as OpenRouter<br/>Claude Haiku 5.5
     participant DLQ as SQS DLQ
     participant ALR as CloudWatch + SNS
 
@@ -70,8 +70,8 @@ sequenceDiagram
         end
     end
     SUM->>DDB: GetItem, sigue solo si está PENDING
-    SUM->>BR: Messages API con prompt versionado y texto fuente
-    BR-->>SUM: JSON con título, resumen, puntos clave, servicios y regiones
+    SUM->>OR: Messages API con prompt versionado y texto fuente
+    OR-->>SUM: JSON con título, resumen, puntos clave, servicios y regiones
     SUM->>SUM: verificación de fidelidad contra el texto fuente
     alt todo está en la fuente
         SUM->>DDB: status PUBLISHED y marca META#35;last_change
@@ -192,10 +192,8 @@ sequenceDiagram
 
 ### Resumen (`noticias-summarize`)
 - Se dispara con DynamoDB Streams, filtrando solo `INSERT`. Que Lambda lea el stream no tiene costo.
-- Llama a Claude a través de una interfaz `Summarizer`, con el SDK oficial `anthropic` y la Messages API. El proveedor se elige con `llm_provider` (`LLM_PROVIDER`):
-  - `openrouter` (por defecto): `anthropic/claude-haiku-5.5`, con la API compatible con Anthropic de OpenRouter. Pide solo proveedores que respeten todos los parámetros (`require_parameters`) y que no guarden datos (`data_collection: deny`).
-  - `bedrock`: `anthropic.claude-haiku-5-5` en Amazon Bedrock, para cuando la cuenta tenga cuota de tokens.
-- El modelo es configurable (`llm_model_id`) y cambiar de modelo o de proveedor no toca el pipeline.
+- Llama a Claude a través de una interfaz `Summarizer`, con el SDK oficial `anthropic` y la Messages API, vía OpenRouter (`anthropic/claude-haiku-5.5`), que expone una API compatible con la de Anthropic. Pide solo proveedores que respeten todos los parámetros (`require_parameters`) y que no guarden datos (`data_collection: deny`).
+- El modelo es configurable (`llm_model_id`) y cambiarlo no toca el pipeline.
 - Usa Claude Haiku 5.5 con `effort: low` y salida estructurada con esquema JSON estricto: `{titulo, resumen, puntos_clave[], servicios[], regiones[]}`.
 - Antes de llamar al modelo relee el ítem: si ya no está `PENDING`, lo salta. Así un reintento del stream no paga dos veces el mismo resumen.
 - Si el modelo rechaza la solicitud o devuelve una respuesta inválida, la noticia queda en `NEEDS_REVIEW`. Los errores de infraestructura (throttling, red) sí se reintentan.
@@ -333,7 +331,7 @@ El dominio `enlanube.dev` se paga aparte, alrededor de USD 12 al año en Cloudfl
 Las decisiones principales y sus alternativas están en [docs/adr/](docs/adr/): OpenTofu como IaC, hosting en S3 + CloudFront y el modelo LLM con verificación de fidelidad.
 
 ## Stack
-OpenTofu · Python (Lambda) · Amazon DynamoDB · Claude Haiku 5.5 (OpenRouter; Amazon Bedrock como alternativa) · Astro + Pagefind · S3 + CloudFront · GitHub Actions con OIDC, sin access keys · Cloudflare DNS.
+OpenTofu · Python (Lambda) · Amazon DynamoDB · Claude Haiku 5.5 (OpenRouter) · Astro + Pagefind · S3 + CloudFront · GitHub Actions con OIDC, sin access keys · Cloudflare DNS.
 
 Siempre se usan las últimas versiones estables, fijadas en los lockfiles y en los workflows.
 
@@ -402,7 +400,7 @@ uv audit --locked --preview-features audit-command
 
 El workflow `ci` corre lo mismo en cada PR que toca `pipeline/` o `config/`. Los tests usan fixtures reales recortadas de los feeds (`pipeline/tests/fixtures/feeds/`) y DynamoDB simulado con moto; no llaman a AWS.
 
-**Evaluación de calidad.** `scripts/eval_summaries.py` descarga los feeds, resume unas 15 noticias reales y escribe un reporte con la fuente y el resumen lado a lado en `reports/` (ignorado por git). Usa OpenRouter por defecto, con la key en la variable de entorno `OPENROUTER_API_KEY`:
+**Evaluación de calidad.** `scripts/eval_summaries.py` descarga los feeds, resume unas 15 noticias reales y escribe un reporte con la fuente y el resumen lado a lado en `reports/` (ignorado por git). Usa OpenRouter, con la key en la variable de entorno `OPENROUTER_API_KEY`:
 
 ```sh
 cd pipeline
@@ -411,8 +409,6 @@ uv run python scripts/eval_summaries.py --limit 15
 ```
 
 Para incluir siempre una noticia puntual, como un caso que falló en producción, se agrega `--url <url de la fuente>` (repetible). La noticia tiene que seguir en el feed.
-
-Con Bedrock: `--provider bedrock --profile <perfil>`.
 
 ### Revisión de noticias retenidas
 `scripts/review.py` lee y cambia la tabla con las credenciales locales (`--profile`). Cada noticia se nombra por su id, por un prefijo de al menos 6 caracteres o por la URL de la fuente. Las acciones que cambian algo muestran la noticia y piden confirmación (`--yes` la omite).

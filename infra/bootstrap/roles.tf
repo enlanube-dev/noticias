@@ -273,12 +273,6 @@ data "aws_iam_policy_document" "gh_deploy" {
   }
 
   statement {
-    sid       = "BedrockRead"
-    actions   = ["bedrock:Get*", "bedrock:List*"]
-    resources = ["*"]
-  }
-
-  statement {
     sid     = "SiteBuckets"
     actions = ["s3:*"]
     resources = [

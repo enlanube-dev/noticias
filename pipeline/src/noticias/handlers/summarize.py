@@ -12,7 +12,6 @@ from noticias.models import Item, Status, Summary
 from noticias.repo import KIND_NEWS, NewsRepository
 from noticias.summarize import fidelity
 from noticias.summarize.llm import (
-    OPENROUTER,
     Summarizer,
     SummaryError,
     SummaryRefusedError,
@@ -191,16 +190,8 @@ def read_parameter(name: str, client: Any = None) -> str:
 
 
 def summarizer_from_env(env: Mapping[str, str], ssm: Any = None) -> Summarizer:
-    provider = env.get("LLM_PROVIDER", OPENROUTER)
-    api_key = None
-    if provider == OPENROUTER:
-        api_key = read_parameter(env["OPENROUTER_API_KEY_PARAMETER"], ssm)
-    return build_summarizer(
-        provider,
-        region=env.get("AWS_REGION"),
-        model_id=env.get("LLM_MODEL_ID") or None,
-        api_key=api_key,
-    )
+    api_key = read_parameter(env["OPENROUTER_API_KEY_PARAMETER"], ssm)
+    return build_summarizer(api_key, env.get("LLM_MODEL_ID") or None)
 
 
 @cache

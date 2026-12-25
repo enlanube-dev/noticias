@@ -59,39 +59,21 @@ data "aws_iam_policy_document" "summarize" {
     resources = [aws_sqs_queue.summarize_dlq.arn]
   }
 
-  dynamic "statement" {
-    for_each = local.uses_openrouter ? [] : [true]
-
-    content {
-      sid       = "Bedrock"
-      actions   = ["bedrock-mantle:CreateInference"]
-      resources = ["*"]
-    }
+  statement {
+    sid       = "OpenRouterKey"
+    actions   = ["ssm:GetParameter"]
+    resources = [local.openrouter_parameter_arn]
   }
 
-  dynamic "statement" {
-    for_each = local.uses_openrouter ? [true] : []
+  statement {
+    sid       = "OpenRouterKeyDecrypt"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
 
-    content {
-      sid       = "OpenRouterKey"
-      actions   = ["ssm:GetParameter"]
-      resources = [local.openrouter_parameter_arn]
-    }
-  }
-
-  dynamic "statement" {
-    for_each = local.uses_openrouter ? [true] : []
-
-    content {
-      sid       = "OpenRouterKeyDecrypt"
-      actions   = ["kms:Decrypt"]
-      resources = ["*"]
-
-      condition {
-        test     = "StringEquals"
-        variable = "kms:ViaService"
-        values   = ["ssm.${local.region}.amazonaws.com"]
-      }
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${local.region}.amazonaws.com"]
     }
   }
 }
