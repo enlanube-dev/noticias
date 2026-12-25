@@ -102,7 +102,6 @@ resource "aws_lambda_function" "summarize" {
   environment {
     variables = {
       TABLE_NAME                   = aws_dynamodb_table.news.name
-      LLM_PROVIDER                 = var.llm_provider
       LLM_MODEL_ID                 = var.llm_model_id
       OPENROUTER_API_KEY_PARAMETER = var.openrouter_api_key_parameter
     }

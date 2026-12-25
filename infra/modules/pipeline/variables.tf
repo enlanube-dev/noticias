@@ -24,19 +24,8 @@ variable "lambda_runtime" {
   default     = "python3.15"
 }
 
-variable "llm_provider" {
-  description = "Proveedor del modelo de resumen: openrouter o bedrock."
-  type        = string
-  default     = "openrouter"
-
-  validation {
-    condition     = contains(["openrouter", "bedrock"], var.llm_provider)
-    error_message = "llm_provider debe ser openrouter o bedrock."
-  }
-}
-
 variable "llm_model_id" {
-  description = "ID del modelo en el proveedor elegido. Vacío usa el default del pipeline (Claude Haiku 5.5)."
+  description = "ID del modelo en OpenRouter. Vacío usa el default del pipeline (Claude Haiku 5.5)."
   type        = string
   default     = ""
 }

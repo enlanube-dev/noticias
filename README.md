@@ -20,12 +20,13 @@
 
 🌐 [noticias.enlanube.dev](https://noticias.enlanube.dev) · primer producto de la marca [enlanube](https://enlanube.dev)
 
-> 🚧 En construcción: fase 4 (hosting en S3 + CloudFront, DNS en Cloudflare y publicación automática).
+> ✅ En producción: ingesta, resumen y publicación automáticas.
 
 ## Qué hace
-1. Lee cada hora las fuentes oficiales. Para empezar: AWS *What's New* y AWS News Blog.
+1. Lee cada hora las fuentes oficiales. Hoy son dos: AWS *What's New* y AWS News Blog.
 2. Por cada noticia nueva, genera con un LLM (Claude Haiku 5.5, vía OpenRouter) el título traducido y un resumen en español.
-3. Publica un sitio estático donde cada noticia tiene su link a la fuente original.
+3. Verifica que el resumen no afirme nada que no esté en la fuente. Lo que no pasa queda retenido para revisión manual.
+4. Publica un sitio estático con búsqueda, filtros por tema y proveedor y [RSS](https://noticias.enlanube.dev/rss.xml), donde cada noticia tiene su link a la fuente original.
 
 ## Reglas editoriales
 - **No se inventa nada.** El resumen usa solo el texto de la fuente. Una verificación automática compara regiones, cifras y servicios con el original. Si algo no cuadra, la noticia no se publica y queda en revisión.
@@ -34,9 +35,9 @@
 
 ## Arquitectura
 
+![Diagrama de arquitectura: ingesta, resumen y sitio estático en AWS, con OpenRouter, Cloudflare y GitHub Actions como servicios externos](docs/diagrams/architecture.png)
 
-![](docs/diagrams/architecture.png)
-
+El diagrama se edita en [diagrams.net](https://www.diagrams.net) desde [architecture.drawio](docs/diagrams/architecture.drawio).
 
 ### Flujo
 **Ingesta y resumen** (cada hora):
@@ -49,7 +50,7 @@ sequenceDiagram
     participant RSS as Feeds RSS de AWS
     participant DDB as DynamoDB<br/>noticias
     participant SUM as Lambda<br/>noticias-summarize
-    participant BR as OpenRouter<br/>Claude Haiku 5.5
+    participant OR as OpenRouter<br/>Claude Haiku 5.5
     participant DLQ as SQS DLQ
     participant ALR as CloudWatch + SNS
 
@@ -70,8 +71,8 @@ sequenceDiagram
         end
     end
     SUM->>DDB: GetItem, sigue solo si está PENDING
-    SUM->>BR: Messages API con prompt versionado y texto fuente
-    BR-->>SUM: JSON con título, resumen, puntos clave, servicios y regiones
+    SUM->>OR: Messages API con prompt versionado y texto fuente
+    OR-->>SUM: JSON con título, resumen, puntos clave, servicios y regiones
     SUM->>SUM: verificación de fidelidad contra el texto fuente
     alt todo está en la fuente
         SUM->>DDB: status PUBLISHED y marca META#35;last_change
@@ -134,7 +135,7 @@ sequenceDiagram
     participant S3 as S3<br/>state de OpenTofu
     participant AWS as Recursos de AWS
 
-    DEV->>GH: PR con cambios en infra/
+    DEV->>GH: PR con cambios en infra/envs o infra/modules
     Note over DEV,GH: en el PR corre el mismo plan, sin apply
     DEV->>GH: merge del PR a master
     GH->>STS: AssumeRoleWithWebIdentity como gh-plan
@@ -186,16 +187,14 @@ sequenceDiagram
   - descarta las noticias con fecha más de 1 hora en el futuro; entran solas cuando llega su fecha, si siguen en el feed;
   - solo acepta links `https://` del mismo host que el feed;
   - la descarga sigue redirecciones solo hacia `https://` y corta la respuesta en 5 MB.
-  - El reporte de cada fuente cuenta las noticias descartadas por tope (`capped`) y por fecha futura (`future`).
+- El reporte de cada fuente cuenta las noticias descartadas por tope (`capped`) y por fecha futura (`future`).
 - Deduplica con un `PutItem` condicional sobre `id = sha256(url canónica)`. Si el ítem ya existe, no se escribe nada y tampoco se dispara el stream.
 - Usa `ETag` y `If-Modified-Since` para no descargar feeds que no cambiaron.
 
 ### Resumen (`noticias-summarize`)
 - Se dispara con DynamoDB Streams, filtrando solo `INSERT`. Que Lambda lea el stream no tiene costo.
-- Llama a Claude a través de una interfaz `Summarizer`, con el SDK oficial `anthropic` y la Messages API. El proveedor se elige con `llm_provider` (`LLM_PROVIDER`):
-  - `openrouter` (por defecto): `anthropic/claude-haiku-5.5`, con la API compatible con Anthropic de OpenRouter. Pide solo proveedores que respeten todos los parámetros (`require_parameters`) y que no guarden datos (`data_collection: deny`).
-  - `bedrock`: `anthropic.claude-haiku-5-5` en Amazon Bedrock, para cuando la cuenta tenga cuota de tokens.
-- El modelo es configurable (`llm_model_id`) y cambiar de modelo o de proveedor no toca el pipeline.
+- Llama a Claude a través de una interfaz `Summarizer`, con el SDK oficial `anthropic` y la Messages API, vía OpenRouter (`anthropic/claude-haiku-5.5`), que expone una API compatible con la de Anthropic. Pide solo proveedores que respeten todos los parámetros (`require_parameters`) y que no guarden datos (`data_collection: deny`).
+- El modelo es configurable (`llm_model_id`) y cambiarlo no toca el pipeline.
 - Usa Claude Haiku 5.5 con `effort: low` y salida estructurada con esquema JSON estricto: `{titulo, resumen, puntos_clave[], servicios[], regiones[]}`.
 - Antes de llamar al modelo relee el ítem: si ya no está `PENDING`, lo salta. Así un reintento del stream no paga dos veces el mismo resumen.
 - Si el modelo rechaza la solicitud o devuelve una respuesta inválida, la noticia queda en `NEEDS_REVIEW`. Los errores de infraestructura (throttling, red) sí se reintentan.
@@ -208,12 +207,15 @@ sequenceDiagram
 | Atributo | Descripción |
 |---|---|
 | `id` (PK) | sha256 de la URL canónica |
+| `kind` | tipo de ítem: `news`, `source` o `meta` |
 | `provider`, `source` | p. ej. `aws`, `aws-whats-new` |
 | `url`, `published_at`, `title_en`, `source_text` | datos originales (`source_text` se guarda para auditoría) |
 | `categories` | categorías del feed (servicios, temas) |
 | `title_es`, `summary_es`, `key_points`, `services`, `regions` | salida del LLM |
 | `status` | `PENDING` · `PUBLISHED` · `NEEDS_REVIEW` |
 | `model_id`, `prompt_version`, `fidelity_issues` | trazabilidad |
+| `created_at`, `summarized_at`, `rechecked_at` | fechas de ingesta, resumen y revalidación |
+| `feed` | clave del índice `by_date`; solo la tienen las noticias publicadas |
 | `review`, `reviewed_at`, `discarded_at`, `requeued_at` | revisión manual (`approved` o `discarded`) |
 
 - GSI `by_date`: (`feed` = "ALL", `published_at`), para listar en orden cronológico. `feed` solo se escribe al publicar, así que el índice contiene únicamente noticias `PUBLISHED`.
@@ -265,7 +267,7 @@ sequenceDiagram
   - `news` va con proxy a una dirección reservada (`100::`) y una Redirect Rule responde 301 a `https://noticias.enlanube.dev`, conservando la ruta y el query string.
 
 ### Publicación (`publish-site`)
-- Corre cada hora a los :15 (después de la ingesta), en cada merge que toca el sitio o el export, y a mano.
+- Está programado cada hora a los :15, en cada merge que toca el sitio o el export, y a mano. GitHub no garantiza los horarios de `schedule` y omite corridas: en la práctica pasan varias horas entre una publicación programada y la siguiente. Para publicar algo en el momento, se corre a mano.
 - En las corridas programadas compara `META#last_change` con una marca guardada en el bucket (`.publish/last-change`) y, si no cambió nada, termina sin construir.
 - Exporta las noticias, construye el sitio, sube primero los assets y después las páginas (con `--delete`), invalida `/*` y espera a que la invalidación termine antes de borrar los assets viejos.
 - Usa el rol `noticias-gh-publish`, que solo confía en la rama `master`: lectura de la tabla, escritura en el bucket del sitio e invalidaciones de esa distribución.
@@ -282,10 +284,17 @@ sequenceDiagram
 4. **Trazabilidad**: cada noticia registra `model_id` y `prompt_version`.
 5. **Revisión manual** (`scripts/review.py`): lo que queda en `NEEDS_REVIEW` no se publica hasta que alguien lo revisa. Ver [Revisión de noticias retenidas](#revisión-de-noticias-retenidas).
 
+### Etiquetas
+Todos los recursos de AWS llevan `project`, `brand`, `env`, `stack`, `managed-by`, `repository` e `iac-path`, más `component` y `visibility` según el recurso. Las keys van en minúsculas y con guion medio.
+
 ### Extensibilidad
-Para agregar una fuente nueva, como Azure Updates o GCP Release Notes, se agrega una entrada en `config/sources.yaml`. Solo hace falta un adapter nuevo si el feed tiene particularidades. El resto del pipeline y el sitio no cambian.
+Para agregar una fuente nueva, como Azure Updates o GCP Release Notes, se agrega una entrada en `config/sources.yaml`. Solo hace falta un adapter nuevo si el feed tiene particularidades. El sitio ya reconoce los proveedores `aws`, `azure` y `gcp`.
+
+Para un proveedor distinto de AWS también hay que ampliar la verificación de fidelidad (`regions.py` y `lexicon.py`) y los temas del sitio (`temas.ts`): hoy solo conocen regiones y servicios de AWS.
 
 ## Seguridad
+El modelo de amenazas, con los controles y dónde se aplica cada uno, está en [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+
 - **GitHub → AWS** por OIDC, sin access keys. Hay tres roles con alcance mínimo: plan (PRs), deploy (environment `production`, con aprobación manual) y publish.
 - **Permissions boundary** en todos los roles del producto. CI no puede crear roles sin el boundary ni modificarlo.
 - **State de OpenTofu** en un bucket S3 privado, versionado y cifrado, con lock nativo. La versión vigente nunca expira y nadie puede borrar versiones.
@@ -327,48 +336,48 @@ El dominio `enlanube.dev` se paga aparte, alrededor de USD 12 al año en Cloudfl
 | Tabla DynamoDB para locks de OpenTofu | El lockfile nativo de S3 (`use_lockfile`) la reemplaza |
 | Builds en CodeBuild | Se usa GitHub Actions, gratis en un repo público |
 
-**Protección:** AWS Budgets con alertas a USD 3 y USD 5 por email, y alarmas de la DLQ y de errores de Lambda para detectar bucles de reintentos que dispararían el gasto en el modelo. El gasto en OpenRouter no pasa por AWS Budgets: lo acota el límite mensual de la key.
+**Protección:** AWS Budgets avisa por email al llegar a USD 3 y a USD 5, y cuando el pronóstico del mes supera los USD 5. Las alarmas de la DLQ, de errores de Lambda y de atraso del stream ayudan a detectar bucles de reintentos que dispararían el gasto en el modelo. El gasto en OpenRouter no pasa por AWS Budgets: lo acota el límite mensual de la key.
 
 ## Decisiones de diseño
 Las decisiones principales y sus alternativas están en [docs/adr/](docs/adr/): OpenTofu como IaC, hosting en S3 + CloudFront y el modelo LLM con verificación de fidelidad.
 
 ## Stack
-OpenTofu · Python (Lambda) · Amazon DynamoDB · Claude Haiku 5.5 (OpenRouter; Amazon Bedrock como alternativa) · Astro + Pagefind · S3 + CloudFront · GitHub Actions con OIDC, sin access keys · Cloudflare DNS.
+OpenTofu · Python (Lambda) · Amazon DynamoDB · Claude Haiku 5.5 (OpenRouter) · Astro + Pagefind · S3 + CloudFront · GitHub Actions con OIDC, sin access keys · Cloudflare DNS.
 
 Siempre se usan las últimas versiones estables, fijadas en los lockfiles y en los workflows.
 
 ## Estructura
 ```
 config/      fuentes (sources.yaml)
-pipeline/    código Python de las Lambdas (ingesta, resumen, fidelidad), tests, build y evaluación
+pipeline/    código Python de las Lambdas (ingesta, resumen, fidelidad), tests, build, evaluación y revisión manual
 site/        sitio estático (Astro + Pagefind) y datos de ejemplo para CI
 infra/       OpenTofu: bootstrap/, modules/, envs/prod/
-docs/        diagrama de arquitectura (diagrams.net) y ADRs
-assets/      imágenes del README (capturas, diagrama exportado)
+docs/        diagrama de arquitectura (diagrams.net), ADRs y modelo de amenazas
+.github/     workflows de CI, despliegue y publicación, y Dependabot
 ```
 
 ## Puesta en marcha
-1. **Cuenta AWS estándar** (no un *project* de la nueva experiencia de AWS) y bootstrap de `infra/bootstrap`, aplicado localmente una sola vez: crea el bucket de state, el proveedor OIDC de GitHub y los roles de CI.
-2. Todo cambio entra por PR a `master`. Los cambios en `infra/envs/prod` se despliegan con el workflow `infra`: plan en el PR, y al hacer merge, plan → aprobación manual → apply.
-3. **Secrets de GitHub:** `ALERT_EMAIL` (repo y Dependabot) recibe las alarmas y las alertas de presupuesto. AWS manda un email para confirmar la suscripción a SNS; hay que aceptarlo.
-4. **API key de OpenRouter**, antes del primer apply del pipeline: crear una key con límite de gasto mensual en openrouter.ai y guardarla en SSM (se pide sin eco, para que no quede en el historial):
+Para montar el proyecto desde cero, en este orden:
+
+1. **Cuenta AWS estándar** (no un *project* de la nueva experiencia de AWS) y apply local de `infra/bootstrap`: crea el bucket de state, el proveedor OIDC de GitHub, el permissions boundary y los roles de CI. Ningún workflow lo despliega, así que cada cambio posterior en esa carpeta también se aplica a mano.
+2. **Secrets de GitHub:**
+
+   | Secret | Dónde | Valor |
+   |---|---|---|
+   | `AWS_PLAN_ROLE_ARN` | repo y Dependabot | output `gh_plan_role_arn` del bootstrap |
+   | `AWS_DEPLOY_ROLE_ARN` | environment `production` | output `gh_deploy_role_arn` del bootstrap |
+   | `TOFU_PLAN_PASSPHRASE` | repo y Dependabot | passphrase que cifra el plan |
+   | `ALERT_EMAIL` | repo y Dependabot | email que recibe las alarmas y las alertas de presupuesto |
+   | `CLOUDFLARE_API_TOKEN` | repo y Dependabot | token del paso 4 |
+   | `AWS_PUBLISH_ROLE_ARN` | repo | output del paso 7 |
+
+3. **API key de OpenRouter:** crear una key con límite de gasto mensual en openrouter.ai y guardarla en SSM (se pide sin eco, para que no quede en el historial):
 
    ```sh
    read -rs OPENROUTER_API_KEY
    aws ssm put-parameter --name /noticias/openrouter-api-key --type SecureString --value "$OPENROUTER_API_KEY"
    ```
-5. **Código de las Lambdas:** después del primer apply del pipeline, correr el workflow `deploy-pipeline` (también corre solo en cada merge que toca `pipeline/` o `config/`). Si corre antes de que existan las funciones, falla y basta con repetirlo.
-6. **Procesar lo acumulado:** las noticias que entren antes del primer deploy de código quedan en `PENDING`. El barrido diario las resume solo; para no esperar, se puede invocar a mano:
-
-   ```sh
-   aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "sweep", "min_age_minutes": 0}' respuesta.json
-   ```
-7. **Revalidar después de cambiar la verificación:** tras desplegar un cambio en `fidelity.py`, las noticias que quedaron en revisión por falsos positivos se publican sin volver a pagar el modelo:
-
-   ```sh
-   aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "recheck"}' respuesta.json
-   ```
-8. **Token de Cloudflare**, antes del primer apply del hosting: en el dashboard de Cloudflare, un API token personalizado con permisos `Zone > DNS > Edit` y `Zone > Single Redirect > Edit`, limitado a la zona `enlanube.dev` y con vencimiento. Se guarda como secret `CLOUDFLARE_API_TOKEN` del repo (lo usan el plan y el apply del workflow `infra`). Para un plan local se exporta sin eco:
+4. **Token de Cloudflare:** en el dashboard de Cloudflare, un API token personalizado con permisos `Zone > DNS > Edit` y `Zone > Single Redirect > Edit`, limitado a la zona `enlanube.dev` y con vencimiento. Lo usan el plan y el apply del workflow `infra`. Para un plan local se exporta sin eco:
 
    ```sh
    read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
@@ -382,37 +391,28 @@ assets/      imágenes del README (capturas, diagrama exportado)
    Remove-Variable t
    ```
    Antes del primer apply conviene revisar que la zona no tenga otra regla en la fase `http_request_dynamic_redirect` ni registros CAA que excluyan a Amazon.
-9. **Publicación del sitio:** después del apply, con los outputs de `infra/envs/prod`:
+5. **Infraestructura:** los cambios en `infra/envs/prod` e `infra/modules` entran por PR a `master` y los despliega el workflow `infra`: plan en el PR y, al hacer merge, plan → aprobación manual → apply. Después del primer apply, AWS manda un email para confirmar la suscripción a SNS; hay que aceptarlo.
+6. **Código de las Lambdas:** correr el workflow `deploy-pipeline` (también corre solo en cada merge que toca `pipeline/` o `config/`). Si corre antes de que existan las funciones, falla y basta con repetirlo.
+7. **Publicación del sitio**, con los outputs de `infra/envs/prod`:
    - secret `AWS_PUBLISH_ROLE_ARN` del repo, con `publish_role_arn`;
    - variables `SITE_BUCKET` (`site_bucket`) y `SITE_DISTRIBUTION_ID` (`site_distribution_id`) del repo.
 
    Después se corre `publish-site` a mano una vez. De ahí en adelante corre solo.
-10. Las fases siguientes se documentan a medida que se implementan.
 
-### Desarrollo del pipeline
-Requiere [uv](https://docs.astral.sh/uv/) 0.13.15 o superior; uv instala Python 3.15 si no está.
-
-```sh
-cd pipeline
-uv sync --locked
-uv run ruff check . && uv run ruff format --check .
-uv run pytest
-uv audit --locked --preview-features audit-command
-```
-
-El workflow `ci` corre lo mismo en cada PR que toca `pipeline/` o `config/`. Los tests usan fixtures reales recortadas de los feeds (`pipeline/tests/fixtures/feeds/`) y DynamoDB simulado con moto; no llaman a AWS.
-
-**Evaluación de calidad.** `scripts/eval_summaries.py` descarga los feeds, resume unas 15 noticias reales y escribe un reporte con la fuente y el resumen lado a lado en `reports/` (ignorado por git). Usa OpenRouter por defecto, con la key en la variable de entorno `OPENROUTER_API_KEY`:
+## Operación
+### Procesar pendientes
+El barrido diario resume solo lo que siga `PENDING`. Para no esperar, se puede invocar a mano:
 
 ```sh
-cd pipeline
-read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
-uv run python scripts/eval_summaries.py --limit 15
+aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "sweep", "min_age_minutes": 0}' respuesta.json
 ```
 
-Para incluir siempre una noticia puntual, como un caso que falló en producción, se agrega `--url <url de la fuente>` (repetible). La noticia tiene que seguir en el feed.
+### Revalidar después de cambiar la verificación
+Tras desplegar un cambio en `fidelity.py`, las noticias que quedaron en revisión por falsos positivos se publican sin volver a pagar el modelo:
 
-Con Bedrock: `--provider bedrock --profile <perfil>`.
+```sh
+aws lambda invoke --function-name noticias-summarize --cli-binary-format raw-in-base64-out --payload '{"action": "recheck"}' respuesta.json
+```
 
 ### Revisión de noticias retenidas
 `scripts/review.py` lee y cambia la tabla con las credenciales locales (`--profile`). Cada noticia se nombra por su id, por un prefijo de al menos 6 caracteres o por la URL de la fuente. Las acciones que cambian algo muestran la noticia y piden confirmación (`--yes` la omite).
@@ -430,7 +430,31 @@ uv run python scripts/review.py --profile <perfil> discard <id>        # la saca
 - **`requeue`:** vale para una noticia en revisión o ya publicada. Borra el resumen y la deja `PENDING`; si estaba publicada, sale del sitio hasta que el nuevo resumen pase la verificación. La resume el barrido diario o, con `--now`, un barrido invocado en el momento (paga una llamada al modelo por cada noticia pendiente).
 - **`discard`:** la noticia sigue en `NEEDS_REVIEW` pero sale de la cola y `recheck` ya no la revalida. `list --all` la muestra, y un `approve` posterior la publica igual.
 
-### Desarrollo del sitio
+## Desarrollo
+### Pipeline
+Requiere [uv](https://docs.astral.sh/uv/) 0.13.15 o superior; uv instala Python 3.15 si no está.
+
+```sh
+cd pipeline
+uv sync --locked
+uv run ruff check . && uv run ruff format --check .
+uv run pytest
+uv audit --locked --preview-features audit-command
+```
+
+El workflow `ci` corre lo mismo en cada PR que toca `pipeline/` o `config/`. Los tests usan fixtures reales recortadas de los feeds (`pipeline/tests/fixtures/feeds/`) y DynamoDB simulado con moto; no llaman a AWS.
+
+**Evaluación de calidad.** `scripts/eval_summaries.py` descarga los feeds, resume unas 15 noticias reales y escribe un reporte con la fuente y el resumen lado a lado en `reports/` (ignorado por git). Usa OpenRouter, con la key en la variable de entorno `OPENROUTER_API_KEY`:
+
+```sh
+cd pipeline
+read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
+uv run python scripts/eval_summaries.py --limit 15
+```
+
+Para incluir siempre una noticia puntual, como un caso que falló en producción, se agrega `--url <url de la fuente>` (repetible). La noticia tiene que seguir en el feed.
+
+### Sitio web
 Requiere Node.js 26 LTS (`site/.nvmrc`). Para trabajar con las noticias reales, primero se exportan desde DynamoDB:
 
 ```sh
@@ -447,9 +471,8 @@ npm run preview
 
 `css-what` está forzado a 8.1.0 con `overrides` en `package.json`: `svgo` (dependencia de Astro) todavía pide la 7.x, que tiene vulnerabilidades moderadas. El sitio no optimiza SVG en el build, así que el cambio no lo afecta.
 
-**Etiquetas:** todos los recursos de AWS llevan `project`, `brand`, `env`, `stack`, `managed-by`, `repository` e `iac-path`, más `component` y `visibility` según el recurso. Las keys van en minúsculas y con guion medio.
-
-Los cambios de cada fase están en [CHANGELOG.md](CHANGELOG.md).
+## Cambios
+El historial está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Autor
 Bryan Salcedo, DevOps/CloudOps.

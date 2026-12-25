@@ -44,31 +44,6 @@ data "aws_iam_policy_document" "workload_boundary" {
   }
 
   statement {
-    sid    = "BedrockRuntime"
-    effect = "Allow"
-    actions = [
-      "bedrock:InvokeModel",
-      "bedrock:InvokeModelWithResponseStream",
-    ]
-    resources = [
-      "arn:${local.partition}:bedrock:*::foundation-model/*",
-      "arn:${local.partition}:bedrock:*:${local.account_id}:inference-profile/*",
-      "arn:${local.partition}:bedrock:*:${local.account_id}:application-inference-profile/*",
-    ]
-  }
-
-  statement {
-    sid    = "BedrockMantle"
-    effect = "Allow"
-    actions = [
-      "bedrock-mantle:CreateInference",
-      "bedrock-mantle:GetProject",
-      "bedrock-mantle:ListProjects",
-    ]
-    resources = ["*"]
-  }
-
-  statement {
     sid       = "Parameters"
     effect    = "Allow"
     actions   = ["ssm:GetParameter"]

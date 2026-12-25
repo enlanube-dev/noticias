@@ -2,6 +2,17 @@
 
 Los cambios relevantes del proyecto, del más reciente al más antiguo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]: retiro de Amazon Bedrock
+
+### Cambiado
+- **Diagrama de arquitectura:** `noticias-summarize` llama a OpenRouter (Claude Haiku 5.5), fuera de AWS, con la API key guardada en SSM Parameter Store.
+
+### Eliminado
+- **Amazon Bedrock como proveedor alternativo.** AWS no aprobó la cuota de tokens de Claude Haiku 5.5, así que OpenRouter queda como único proveedor:
+  - la variable `llm_provider` (`LLM_PROVIDER`), el cliente de Bedrock y el extra `anthropic[bedrock]`;
+  - las opciones `--provider`, `--region` y `--profile` de `eval_summaries.py`;
+  - los permisos de Bedrock en el rol de la Lambda, el permissions boundary y los roles de CI. Los dos últimos requieren un apply local de `infra/bootstrap`.
+
 ## [Sin publicar]: revisión manual de noticias retenidas
 
 ### Agregado

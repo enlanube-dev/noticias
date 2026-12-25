@@ -1,6 +1,6 @@
 # ADR 0003: Modelo LLM y control de fidelidad
 
-- **Estado:** aceptada; proveedor actualizado el 2026-12-13 (ver al final)
+- **Estado:** aceptada; el proveedor vigente es OpenRouter, no Amazon Bedrock (ver las actualizaciones al final)
 - **Fecha:** 2026-12-10
 
 ## Contexto
@@ -37,3 +37,10 @@ AWS dejó en 0 la cuota de tokens de Claude Haiku 5.5 en Bedrock para la cuenta 
 - **Hay una API key.** Va en SSM Parameter Store (`SecureString`), creada a mano y legible solo por la Lambda de resumen.
 - **El gasto en OpenRouter no pasa por AWS Budgets:** lo acota el límite mensual de la key.
 - **OpenRouter queda en el camino de los datos.** Son anuncios públicos, sin datos personales. Se piden proveedores sin recolección de datos (`data_collection: deny`) y que respeten todos los parámetros (`require_parameters`).
+
+## Actualización 2026-12-25: Bedrock se retira
+AWS confirmó que no aprueba el aumento de cuota de Claude Haiku 5.5 en Bedrock y que insistir con el mismo caso no cambia el resultado.
+
+**Decisión:** OpenRouter es el único proveedor. Se elimina la alternativa de Bedrock del código, de las dependencias y de los permisos IAM, y con ella `llm_provider`.
+
+**Consecuencia:** volver a Bedrock exige otra implementación de `Summarizer` y sus permisos, incluido el permissions boundary del bootstrap.

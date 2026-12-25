@@ -364,7 +364,6 @@ def test_summarizer_from_env_reads_key_from_ssm(aws_env: None) -> None:
         )
         summarizer = summarize.summarizer_from_env(
             {
-                "LLM_PROVIDER": "openrouter",
                 "OPENROUTER_API_KEY_PARAMETER": "/noticias/openrouter-api-key",
             },
             ssm,
@@ -373,8 +372,17 @@ def test_summarizer_from_env_reads_key_from_ssm(aws_env: None) -> None:
     assert summarizer._client.auth_token == "or-secret"
 
 
-def test_summarizer_from_env_bedrock_skips_ssm() -> None:
-    summarizer = summarize.summarizer_from_env(
-        {"LLM_PROVIDER": "bedrock", "AWS_REGION": "us-east-1", "LLM_MODEL_ID": "otro-modelo"}
-    )
+def test_summarizer_from_env_uses_model_override(aws_env: None) -> None:
+    with mock_aws():
+        ssm = boto3.client("ssm", region_name="us-east-1")
+        ssm.put_parameter(
+            Name="/noticias/openrouter-api-key", Value="or-secret", Type="SecureString"
+        )
+        summarizer = summarize.summarizer_from_env(
+            {
+                "OPENROUTER_API_KEY_PARAMETER": "/noticias/openrouter-api-key",
+                "LLM_MODEL_ID": "otro-modelo",
+            },
+            ssm,
+        )
     assert summarizer.model_id == "otro-modelo"
